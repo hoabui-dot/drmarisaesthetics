@@ -55,7 +55,7 @@ export function Footer({ footer, logoSrc, hospitalLocations = [] }: FooterProps)
           {contact?.email ? <a href={`mailto:${contact.email}`}><Mail size={17} aria-hidden="true" /><span>{contact.email}</span></a> : null}
         </div></div>
       </div>
-      <div className="site-footer-bottom"><p>{footer?.copyrightText || `© ${new Date().getFullYear()} DR. MARIS AESTHETICS. ALL RIGHTS RESERVED.`}</p><nav className="site-footer-bottom-links" aria-label="Legal and site links"><Link href="/sitemap.xml">Sitemap</Link></nav><p>{footer?.tagline || "Surgeon-led. Hospital-based. Individually planned."}</p></div>
+      <div className="site-footer-bottom"><p>{footer?.copyrightText || `© ${new Date().getFullYear()} DR. MARIS AESTHETICS. ALL RIGHTS RESERVED.`}</p><nav className="site-footer-bottom-links" aria-label="Legal and site links"><Link href="/sitemap.xml">Sitemap</Link>{process.env.NODE_ENV === 'production' ? <a href="https://www.dmca.com/Protection/Status.aspx?ID=ec5dc608-3832-4e41-9ce4-335da9cf04cd" title="DMCA.com Protection Status" className="dmca-badge" target="_blank" rel="noopener noreferrer"><img src="https://images.dmca.com/Badges/dmca_protected_sml_120o.png?ID=ec5dc608-3832-4e41-9ce4-335da9cf04cd" alt="DMCA.com Protection Status" width="101" height="23" /></a> : null}</nav><p>{footer?.tagline || "Surgeon-led. Hospital-based. Individually planned."}</p></div>
     </div>
   </footer>;
 }

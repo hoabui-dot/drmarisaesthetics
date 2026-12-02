@@ -2,8 +2,11 @@
 .seo-manager-hero { background: var(--seo-manager-surface); border-bottom: 1px solid var(--seo-manager-border); }
 .seo-manager-hero h1 { color: var(--seo-manager-text); }
 .seo-manager-tabs { display: flex; gap: .5rem; overflow-x: auto; border-bottom: 1px solid var(--seo-manager-border); }
-.seo-manager-tabs button { flex: 0 0 auto; padding: .9rem 1.1rem; border: 0; border-bottom: 2px solid transparent; color: var(--seo-manager-muted); background: transparent; cursor: pointer; font: inherit; font-weight: 600; }
-.seo-manager-tabs button.is-active { border-bottom-color: var(--seo-manager-accent); color: var(--seo-manager-accent); }
+.seo-manager-tabs button { display: inline-flex; align-items: center; gap: .55rem; flex: 0 0 auto; min-height: 48px; padding: .75rem 1.1rem; border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; color: var(--seo-manager-muted); background: transparent; cursor: pointer; font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; transition: color .16s ease, background-color .16s ease, border-color .16s ease; }
+.seo-manager-tabs button svg { width: 18px; height: 18px; color: var(--seo-manager-muted); flex: 0 0 auto; }
+.seo-manager-tabs button:hover { color: var(--seo-manager-accent); background: color-mix(in srgb, var(--seo-manager-accent) 6%, transparent); }
+.seo-manager-tabs button.is-active { border-bottom-color: var(--seo-manager-accent); color: var(--seo-manager-accent); background: color-mix(in srgb, var(--seo-manager-accent) 8%, var(--seo-manager-surface)); }
+.seo-manager-tabs button.is-active svg { color: var(--seo-manager-accent); }
 .seo-manager-panel { padding: 1.5rem; border: 1px solid var(--seo-manager-border); border-top: 0; border-radius: 0 0 8px 8px; background: var(--seo-manager-surface); }
 .seo-manager-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .seo-manager-field { display: flex; min-width: 0; flex-direction: column; gap: .5rem; }
@@ -70,7 +73,7 @@
 .seo-sitemap-tree-table th,
 .seo-sitemap-tree-table td,
 .seo-sitemap-child-table th,
-.seo-sitemap-child-table td { font-size: 14px; }
+.seo-sitemap-child-table td { font: inherit; }
 .seo-sitemap-route-pattern { display: block; white-space: pre-line; }
 .seo-sitemap-child-link { display: block; margin-top: .2rem; color: var(--seo-manager-accent); }
 .seo-sitemap-expanded-row > td { padding: 0 !important; background: var(--seo-manager-table-header); }
@@ -88,20 +91,7 @@
 .seo-sitemap-inclusion.is-included { color: var(--seo-health-success); background: color-mix(in srgb, var(--seo-health-success) 12%, var(--seo-manager-surface)); }
 .seo-sitemap-inclusion.is-excluded { color: var(--seo-health-critical); background: color-mix(in srgb, var(--seo-health-critical) 12%, var(--seo-manager-surface)); }
 @media (min-width: 768px) {
-  .seo-sitemap-manager,
-  .seo-sitemap-manager button,
-  .seo-sitemap-manager input,
-  .seo-sitemap-manager label,
-  .seo-sitemap-manager a,
-  .seo-sitemap-manager summary,
-  .seo-sitemap-manager td,
-  .seo-sitemap-manager th,
-  .seo-sitemap-manager p,
-  .seo-sitemap-manager code,
-  .seo-sitemap-manager span { font-size: 14px; line-height: 1.5; }
-  .seo-sitemap-manager h2 { font-size: 1.25rem; }
-  .seo-sitemap-manager h3 { font-size: 1.0625rem; }
-  .seo-sitemap-manager .seo-sitemap-inclusion { font-size: 14px; }
+  .seo-sitemap-manager { font: inherit; }
   .seo-health-issues-title { font-size: 1.25rem; line-height: 1.4; }
   .seo-health-results-count { font-size: .875rem; }
   .seo-health-table td { font-size: 1rem; line-height: 1.5; }

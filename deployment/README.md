@@ -8,8 +8,8 @@ This stack has a unique Compose project name (`drmaris-production`) and referenc
 
 It does not use a default `.env` file or require `docker compose --env-file`. It runs prebuilt images only; image tags are maintained in `docker-compose.yml`:
 
-- `vanhoadotbui2628/drmaris_aesthetics_cms:20260923-admin-origin-v1`
-- `vanhoadotbui2628/drmaris_aesthetics_frontend:20260922-recaptcha-bypass-v1`
+- `vanhoadotbui2628/drmaris_aesthetics_cms:admin-v2`
+- `vanhoadotbui2628/drmaris_aesthetics_frontend:frontend-v2`
 
 The frontend tag is the production-specific image already built and pushed to Docker Hub. Production servers should pull it, not build it.
 
@@ -23,6 +23,10 @@ The production frontend and Strapi Admin use separate HTTPS hosts:
 The old shared-origin `/admin` proxy document is deprecated. Use
 `../docs/deployment/nginx-drmaris-admin-subdomain.conf` and
 `admin-subdomain-strapi.md` instead.
+The retired Nginx samples are comment-only and must not be installed. The
+active subdomain proxy has no `proxy_redirect` or `sub_filter` compatibility
+rules; public URL ownership is defined by the deployment env files and image
+build arguments.
 
 Before cutover, create an `A`/`AAAA` record for `admin.drmarisaesthetics.com`
 pointing to the production VPS and issue a certificate for that hostname.

@@ -139,7 +139,10 @@ export async function generateMetadata(): Promise<Metadata> {
     ...baseMetadata,
     verification: {
       ...(google ? { google } : {}),
-      ...(bing ? { other: { 'msvalidate.01': bing } } : {}),
+      other: {
+        ...(bing ? { 'msvalidate.01': bing } : {}),
+        'dmca-site-verification': 'MVVlWHcxM0xTWlhvZnR3a2RBYVE1dFpGWnVnRWJHcW96SzVMemtwcXZBND01',
+      },
     },
   }
 }
@@ -203,6 +206,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
           window.__drmarisGtagInitialized = true;
           window.__drmarisGoogleTagIds = Array.from(new Set([...(window.__drmarisGoogleTagIds || []), 'G-RHDCNF8W7B']));
         `}</Script>
+        <Script id="drmaris-dmca-badge-helper" src="https://images.dmca.com/Badges/DMCABadgeHelper.min.js" strategy="afterInteractive" />
       </>}
       <body className="antialiased flex flex-col min-h-screen">
         <MarketingIntegrations integrations={marketing.integrations} />

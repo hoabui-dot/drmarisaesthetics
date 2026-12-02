@@ -341,6 +341,43 @@ const startWebsiteSettingsAccordionObserver = () => {
   ;[100, 400, 1000, 2000].forEach((delay) => window.setTimeout(schedule, delay))
 }
 
+const hideWebtoolsAdminNavigation = () => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return
+  const anchors = document.querySelectorAll<HTMLAnchorElement>('a[href]')
+  anchors.forEach((anchor) => {
+    let pathname = ''
+    try { pathname = new URL(anchor.href, window.location.origin).pathname } catch { return }
+    if (!pathname.replace(/\/+$/, '').endsWith('/plugins/webtools')) return
+
+    // Hide only the navigation entry. Keep the plugin route and server-side
+    // URL alias functionality available to the CMS.
+    const menuEntry = anchor.closest('li,[role="menuitem"]') || anchor
+    menuEntry.setAttribute('hidden', '')
+    menuEntry.setAttribute('aria-hidden', 'true')
+  })
+}
+
+const startWebtoolsAdminNavigationHider = () => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return
+  const appWindow = window as typeof window & { __drmarisWebtoolsNavigationHider?: boolean }
+  if (appWindow.__drmarisWebtoolsNavigationHider) return
+  if (!document.body) { window.setTimeout(startWebtoolsAdminNavigationHider, 50); return }
+  appWindow.__drmarisWebtoolsNavigationHider = true
+
+  let scheduled = false
+  const schedule = () => {
+    if (scheduled) return
+    scheduled = true
+    window.requestAnimationFrame(() => {
+      scheduled = false
+      hideWebtoolsAdminNavigation()
+    })
+  }
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true })
+  window.addEventListener('popstate', schedule)
+  schedule()
+}
+
 const readResponsePayload = async (response: Response): Promise<AdminResponsePayload | string | null> => {
   const cloned = response.clone()
   const contentType = cloned.headers.get('content-type') || ''
@@ -454,13 +491,15 @@ const formatAdminDateTime = (value: unknown) => {
 }
 
 const formatAdminPhone = (value: unknown) => {
-  const phone = String(value || '').trim()
+  const phone = String(value || '').replace(/[^\d+]/g, '')
   if (!phone) return '—'
-  if (phone.startsWith('+84') && phone.length >= 10) {
-    const digits = phone.slice(3)
-    return `+84 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`.trim()
-  }
-  return phone
+  // Form submissions are stored as E.164. Keep the stored value canonical and
+  // format only the list cell, matching the readable grouping used in Smilux.
+  const dialLength = phone.startsWith('+84') ? 3 : phone.startsWith('+1') ? 2 : 3
+  const dialCode = phone.slice(0, dialLength)
+  const subscriber = phone.slice(dialLength)
+  const groups = subscriber.match(/\d{1,3}/g) || []
+  return [dialCode, ...groups].join(' ')
 }
 
 const getContentTypeUid = (payload: any) => {
@@ -469,6 +508,10 @@ const getContentTypeUid = (payload: any) => {
 }
 
 const isBookingSubmissionList = (payload: any) => {
+  if (typeof window !== 'undefined') {
+    const pathname = decodeURIComponent(window.location.pathname)
+    if (pathname.includes(`/content-manager/collection-types/${BOOKING_SUBMISSION_UID}`)) return true
+  }
   const uid = getContentTypeUid(payload)
   if (uid) return uid === BOOKING_SUBMISSION_UID
   const names = (payload?.displayedHeaders || payload?.headers || []).map((header: any) => header?.name)
@@ -502,8 +545,21 @@ const formatBookingStatus = (value: unknown) => {
 
 const configureBookingSubmissionHeaders = (payload: any) => {
   const headers = Array.isArray(payload?.displayedHeaders) ? payload.displayedHeaders : []
-  const headerByName = new Map(headers.map((header: any) => [header.name, header]))
-  const fallback = (name: string, label: string) => headerByName.get(name) || { name, label, fieldSchema: { name } }
+  const configuredHeaders = Array.isArray(payload?.layout?.layout) ? payload.layout.layout.flat(2) : []
+  const headerByName = new Map(
+    [...configuredHeaders, ...headers]
+      .filter((header: any) => header && typeof header.name === 'string')
+      .map((header: any) => [header.name, header]),
+  )
+  const fallback = (name: string, label: string) => headerByName.get(name) || {
+    name,
+    attribute: { type: name === 'createdAt' ? 'datetime' : 'string' },
+    mainField: { name, type: name === 'createdAt' ? 'datetime' : 'string' },
+    fieldSchema: { name, type: name === 'createdAt' ? 'datetime' : 'string' },
+    searchable: false,
+    sortable: true,
+    label,
+  }
   const known = [
     { name: 'full_name', label: 'Full Name' },
     { name: 'submission_type', label: 'Submission Type' },
@@ -516,7 +572,7 @@ const configureBookingSubmissionHeaders = (payload: any) => {
   const displayedHeaders = known.map(({ name, label }) => {
     const header = fallback(name, label)
     const next = { ...header, label }
-    if (name === 'phone_number') next.cellFormatter = (row: any) => <div style={{ whiteSpace: 'pre-line', lineHeight: 1.45, fontSize: 14 }}>{[formatAdminPhone(row?.phone_number), row?.email ? String(row.email) : ''].filter(Boolean).join('\n')}</div>
+    if (name === 'phone_number') next.cellFormatter = (row: any) => <div style={{ whiteSpace: 'pre-line', lineHeight: 1.45 }}>{[formatAdminPhone(row?.phone_number), row?.email ? String(row.email) : ''].filter(Boolean).join('\n')}</div>
     if (name === 'submission_type') next.cellFormatter = (row: any) => formatSubmissionType(row?.submission_type)
     if (name === 'submission_source') next.cellFormatter = (row: any) => {
       const source = String(row?.submission_source || '')
@@ -526,7 +582,7 @@ const configureBookingSubmissionHeaders = (payload: any) => {
       }
       return labels[source] || source.replace(/_/g, ' ') || '—'
     }
-    if (name === 'createdAt') next.cellFormatter = (row: any) => formatAdminDateTime(row?.createdAt)
+    if (name === 'createdAt') next.cellFormatter = (row: any) => <span style={{ whiteSpace: 'nowrap' }}>{formatAdminDateTime(row?.createdAt)}</span>
     if (name === 'booking_status') next.cellFormatter = (row: any) => formatBookingStatus(row?.booking_status)
     return next
   })
@@ -648,6 +704,7 @@ export default {
     installClipboardFallback()
     startWebsiteCategoryIdInputHider()
     startWebsiteSettingsAccordionObserver()
+    startWebtoolsAdminNavigationHider()
 
     const debugWindow = window as typeof window & { __smiluxAdminFetchDebug?: boolean }
     if (debugWindow.__smiluxAdminFetchDebug) return

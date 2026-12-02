@@ -153,7 +153,7 @@ const download = async (ctx, type) => {
     ctx.body = stream;
   } catch (error) {
     strapi.log.error(`[backup-manager] ${type} backup failed: ${error instanceof Error ? error.message : 'unknown error'}`);
-    ctx.status = 500;
+    ctx.status = error instanceof Error && error.message === 'A backup is already being generated' ? 409 : 500;
     ctx.body = { error: { message: 'Unable to create the backup. Check the server logs for details.' } };
   }
 };

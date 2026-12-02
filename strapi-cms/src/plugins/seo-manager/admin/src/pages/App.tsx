@@ -10,7 +10,7 @@ import {
   Textarea,
   Typography,
 } from '@strapi/design-system'
-import { ArrowClockwise, Plus, Trash } from '@strapi/icons'
+import { ArrowClockwise, File, Globe, Link, Plus, Search, Shield, SlidersHorizontal, Sparkle, Trash } from '@strapi/icons'
 import { useFetchClient, useNotification } from '@strapi/admin/strapi-admin'
 import { useIntl } from 'react-intl'
 import { useTheme } from 'styled-components'
@@ -297,14 +297,14 @@ export const App = () => {
     )
   }
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'health', label: msg('tab.health', 'SEO Health') },
-    { id: 'sitemap', label: msg('tab.sitemap', 'Sitemap') },
-    { id: 'metadata', label: msg('tab.metadata', 'Metadata') },
-    { id: 'robots', label: msg('tab.robots', 'Robots.txt') },
-    { id: 'redirects', label: msg('tab.redirects', 'Redirects') },
-    { id: 'canonicals', label: msg('tab.canonicals', 'Canonical rules') },
-    { id: 'marketing', label: msg('tab.marketing', 'SEO & Marketing') },
+  const tabs: { id: Tab; label: string; Icon: React.ComponentType<any> }[] = [
+    { id: 'health', label: msg('tab.health', 'SEO Health'), Icon: Search },
+    { id: 'sitemap', label: msg('tab.sitemap', 'Sitemap'), Icon: Globe },
+    { id: 'metadata', label: msg('tab.metadata', 'Metadata'), Icon: SlidersHorizontal },
+    { id: 'robots', label: msg('tab.robots', 'Robots.txt'), Icon: Shield },
+    { id: 'redirects', label: msg('tab.redirects', 'Redirects'), Icon: Link },
+    { id: 'canonicals', label: msg('tab.canonicals', 'Canonical rules'), Icon: File },
+    { id: 'marketing', label: msg('tab.marketing', 'SEO & Marketing'), Icon: Sparkle },
   ]
 
   return (
@@ -317,7 +317,7 @@ export const App = () => {
       </Box>
       <Box paddingLeft={8} paddingRight={8} paddingTop={5} paddingBottom={8}>
         <nav className="seo-manager-tabs" aria-label={msg('page.sections', 'SEO management sections')}>
-          {tabs.map((item) => <button key={item.id} type="button" className={tab === item.id ? 'is-active' : ''} onClick={() => setTab(item.id)}>{item.label}</button>)}
+          {tabs.map(({ id, label, Icon }) => <button key={id} type="button" className={tab === id ? 'is-active' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><Icon aria-hidden="true" />{label}</button>)}
         </nav>
         <section className="seo-manager-panel">
           {tab === 'health' ? <HealthDashboard msg={msg} /> : tab === 'sitemap' ? <SitemapManager msg={msg} /> : tab === 'marketing' ? <MarketingManager msg={msg} /> : tab === 'metadata' || tab === 'robots' ? renderSettings() : renderRuleList(tab)}

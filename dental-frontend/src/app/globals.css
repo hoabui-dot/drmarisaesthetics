@@ -5562,6 +5562,26 @@
   text-underline-offset: .2em;
 }
 
+.site-footer-bottom-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.site-footer-bottom-links .dmca-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  line-height: 0;
+  text-decoration: none;
+}
+
+.site-footer-bottom-links .dmca-badge img {
+  display: block;
+  width: 101px;
+  height: 23px;
+}
+
 .site-footer-bottom-links a:hover,
 .site-footer-bottom-links a:focus-visible {
   color: var(--smilux-footer-heading);
