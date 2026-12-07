@@ -571,7 +571,6 @@ export async function getWebsiteSetting(isDraftMode: boolean = false): Promise<W
         address: location.address || '',
         latitude: location.latitude == null ? undefined : Number(location.latitude),
         longitude: location.longitude == null ? undefined : Number(location.longitude),
-        mapsEmbedUrl: location.maps_embed_url || undefined,
         mapsPlaceUrl: location.maps_place_url || undefined,
       })).filter((location: any) => location.locationKey?.trim() && location.name && location.address) : [],
       headerNavigation: Array.isArray(value.header_navigation) ? value.header_navigation.map((item: any) => ({

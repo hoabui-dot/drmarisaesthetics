@@ -235,7 +235,6 @@ export interface WebsiteHospitalMapLocation {
   address: string;
   latitude?: number;
   longitude?: number;
-  mapsEmbedUrl?: string;
   mapsPlaceUrl?: string;
 }
 

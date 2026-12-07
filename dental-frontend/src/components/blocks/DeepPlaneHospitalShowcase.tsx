@@ -25,7 +25,6 @@ interface HospitalMapLocation {
   address: string
   latitude?: number
   longitude?: number
-  mapsEmbedUrl?: string
   mapsPlaceUrl?: string
 }
 
@@ -212,12 +211,11 @@ export function DeepPlaneHospitalShowcase({
 
       <div id="deep-plane-hospital-panel" className="deep-plane-hospital-showcase__map" role="tabpanel" aria-labelledby={`deep-plane-hospital-tab-${active.abbreviation.toLowerCase()}`}>
         <GoogleMapEmbed
-          key={`${active.abbreviation}-${active.mapLocation?.mapsEmbedUrl || active.address}`}
+          key={`${active.abbreviation}-${active.mapLocation?.latitude ?? ''}-${active.mapLocation?.longitude ?? ''}`}
           lat={Number(active.mapLocation?.latitude) || 0}
           lng={Number(active.mapLocation?.longitude) || 0}
           zoom={17}
           query={activeMapQuery}
-          embedUrl={active.mapLocation?.mapsEmbedUrl}
           placeUrl={active.mapLocation?.mapsPlaceUrl}
           title={`Google Maps preview for ${active.name}`}
           className="deep-plane-hospital-showcase__map-frame"

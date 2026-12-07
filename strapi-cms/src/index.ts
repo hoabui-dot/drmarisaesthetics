@@ -27,7 +27,7 @@ async function ensureContentManagerFieldPermissions(strapi: any) {
       'hospital_locations',
       'hospital_locations.location_key', 'hospital_locations.name', 'hospital_locations.address',
       'hospital_locations.latitude', 'hospital_locations.longitude',
-      'hospital_locations.maps_embed_url', 'hospital_locations.maps_place_url',
+      'hospital_locations.maps_place_url',
       'blog_categories', 'blog_categories.category_id', 'blog_categories.label', 'blog_categories.icon',
       'service_categories', 'service_categories.category_id', 'service_categories.label', 'service_categories.icon',
     ],
@@ -47,7 +47,7 @@ async function ensureContentManagerFieldPermissions(strapi: any) {
       .whereIn('action', actions)
       .select(['id', 'action', 'properties'])
     const removedWebsiteSettingFields = subject === 'api::website-setting.website-setting'
-      ? new Set(['hospital_locations.zoom', 'hospital_locations.maps_search_query'])
+      ? new Set(['hospital_locations.zoom', 'hospital_locations.maps_search_query', 'hospital_locations.maps_embed_url'])
       : new Set<string>()
     const completeFields = [...new Set([
       ...requiredFields,

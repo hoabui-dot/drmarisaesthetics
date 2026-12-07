@@ -355,7 +355,6 @@
   "content-manager.components.website-setting.hospital-location.address": "Địa chỉ bệnh viện hiển thị trên website",
   "content-manager.components.website-setting.hospital-location.latitude": "Vĩ độ",
   "content-manager.components.website-setting.hospital-location.longitude": "Kinh độ",
-  "content-manager.components.website-setting.hospital-location.maps_embed_url": "URL nhúng Google Maps (không bắt buộc)",
   "content-manager.components.website-setting.hospital-location.maps_place_url": "URL địa điểm Google Maps đã xác minh",
   "content-manager.content-types.api::website-setting.website-setting.contact_methods": "Phương thức liên hệ",
   "content-manager.content-types.api::website-setting.website-setting.social_links": "Liên kết mạng xã hội",

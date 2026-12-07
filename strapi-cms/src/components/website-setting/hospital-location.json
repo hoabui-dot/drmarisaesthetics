@@ -8,7 +8,6 @@
     "address": { "type": "text", "required": true },
     "latitude": { "type": "decimal" },
     "longitude": { "type": "decimal" },
-    "maps_embed_url": { "type": "text" },
     "maps_place_url": { "type": "text", "description": "Verified Google Maps place URL opened when visitors click the map preview." }
   }
 }

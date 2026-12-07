@@ -16,7 +16,6 @@ const CIH_ADDRESS = 'No. 3, Street 17A, An Lac Ward, Ho Chi Minh City, Vietnam'
 // CIH pin, cross-checked against the facility location and mapped building.
 const CIH_LATITUDE = 10.7410059
 const CIH_LONGITUDE = 106.609141
-const CIH_MAPS_EMBED_URL = 'https://www.google.com/maps?q=City%20International%20Hospital%2C%203%20%C4%90%C6%B0%E1%BB%9Dng%20S%E1%BB%91%2017A%2C%20An%20L%E1%BA%A1c%2C%20H%E1%BB%93%20Ch%C3%AD%20Minh%20700000%2C%20Vietnam&z=17&output=embed'
 
 async function main() {
   const host = process.env.DATABASE_HOST || ''
@@ -46,7 +45,7 @@ async function main() {
       plan.push({ setting, address, existing: existing.rows[0] || null })
     }
 
-    console.log(JSON.stringify({ mode: WRITE ? 'write' : 'dry-run', targetDatabase: database, versions: plan.map(({ setting, address, existing }) => ({ id: setting.id, documentId: setting.document_id, published: Boolean(setting.published_at), action: existing ? 'update CIH component' : 'append CIH component', address, latitude: CIH_LATITUDE, longitude: CIH_LONGITUDE, maps_embed_url: CIH_MAPS_EMBED_URL })) }, null, 2))
+    console.log(JSON.stringify({ mode: WRITE ? 'write' : 'dry-run', targetDatabase: database, versions: plan.map(({ setting, address, existing }) => ({ id: setting.id, documentId: setting.document_id, published: Boolean(setting.published_at), action: existing ? 'update CIH component' : 'append CIH component', address, latitude: CIH_LATITUDE, longitude: CIH_LONGITUDE })) }, null, 2))
     if (!WRITE) { await client.query('ROLLBACK'); return }
 
     await client.query(`
@@ -60,14 +59,14 @@ async function main() {
       if (componentId) {
         await client.query(
           `UPDATE public.components_website_setting_hospital_locations
-              SET name = $2, address = $3, latitude = $4, longitude = $5, maps_embed_url = $6
-            WHERE id = $1`, [componentId, CIH_NAME, address, CIH_LATITUDE, CIH_LONGITUDE, CIH_MAPS_EMBED_URL],
+              SET name = $2, address = $3, latitude = $4, longitude = $5
+            WHERE id = $1`, [componentId, CIH_NAME, address, CIH_LATITUDE, CIH_LONGITUDE],
         )
       } else {
         const inserted = await client.query(
           `INSERT INTO public.components_website_setting_hospital_locations
-             (location_key, name, address, latitude, longitude, maps_embed_url)
-           VALUES ('CIH', $1, $2, $3, $4, $5) RETURNING id`, [CIH_NAME, address, CIH_LATITUDE, CIH_LONGITUDE, CIH_MAPS_EMBED_URL],
+             (location_key, name, address, latitude, longitude)
+           VALUES ('CIH', $1, $2, $3, $4) RETURNING id`, [CIH_NAME, address, CIH_LATITUDE, CIH_LONGITUDE],
         )
         componentId = inserted.rows[0].id
         const orderResult = await client.query(`SELECT COALESCE(MAX("order"), -1) + 1 AS next_order FROM public.website_settings_cmps WHERE entity_id = $1 AND field = 'hospital_locations'`, [setting.id])
@@ -80,13 +79,13 @@ async function main() {
     }
 
     const verify = await client.query(
-      `SELECT settings.id, locations.name, locations.address, locations.latitude, locations.longitude, locations.maps_embed_url
+      `SELECT settings.id, locations.name, locations.address, locations.latitude, locations.longitude
          FROM public.website_settings settings
          JOIN public.website_settings_cmps relation ON relation.entity_id = settings.id AND relation.field = 'hospital_locations'
          JOIN public.components_website_setting_hospital_locations locations ON locations.id = relation.cmp_id
         WHERE locations.location_key = 'CIH' ORDER BY settings.id`,
     )
-    if (verify.rowCount !== plan.length || verify.rows.some((row) => row.name !== CIH_NAME || row.address !== CIH_ADDRESS || Number(row.latitude) !== CIH_LATITUDE || Number(row.longitude) !== CIH_LONGITUDE || row.maps_embed_url !== CIH_MAPS_EMBED_URL)) {
+    if (verify.rowCount !== plan.length || verify.rows.some((row) => row.name !== CIH_NAME || row.address !== CIH_ADDRESS || Number(row.latitude) !== CIH_LATITUDE || Number(row.longitude) !== CIH_LONGITUDE)) {
       throw new Error('Post-write verification failed for CIH hospital location data.')
     }
     await client.query('COMMIT')

@@ -36,7 +36,7 @@ interface ClinicLocationData {
 export interface ContactMapSettings {
   phonePrimary?: string
   openingHours?: string
-  hospitalLocations?: Array<{ locationKey: string; name: string; address: string; latitude?: number; longitude?: number; mapsEmbedUrl?: string; mapsPlaceUrl?: string }>
+  hospitalLocations?: Array<{ locationKey: string; name: string; address: string; latitude?: number; longitude?: number; mapsPlaceUrl?: string }>
   contactMethods?: Array<{ type: string; label: string; href: string; color?: string; order?: number }>
 }
 
@@ -177,9 +177,13 @@ export function ContactClinicLocationSection({
 
   if (!activeHospital || hospitals.length === 0) return null
 
-  // Search using the selected hospital's configured name and address when no
-  // verified embed URL is available. The address shown in the UI stays English.
-  const activeMapQuery = `${activeHospitalMap?.name || activeHospital.name}, ${activeHospitalMap?.address || activeHospital.address}`
+  // Prefer the verified coordinates for a precise map pin. Use the English
+  // hospital name/address only when coordinates are unavailable.
+  const hasMapCoordinates = Number.isFinite(activeHospitalMap?.latitude)
+    && Number.isFinite(activeHospitalMap?.longitude)
+  const activeMapQuery = hasMapCoordinates
+    ? `${activeHospitalMap?.latitude},${activeHospitalMap?.longitude}`
+    : `${activeHospitalMap?.name || activeHospital.name}, ${activeHospitalMap?.address || activeHospital.address}`
   const activeImage = (hospital: ContactHospitalLocation, kind: 'active' | 'outgoing') => (
     <Image
       key={`${kind}-${hospitalId(hospital)}`}
@@ -258,7 +262,6 @@ export function ContactClinicLocationSection({
                   lng={activeHospitalMap?.longitude ?? 0}
                   zoom={17}
                   query={activeMapQuery}
-                  embedUrl={activeHospitalMap?.mapsEmbedUrl}
                   placeUrl={activeHospitalMap?.mapsPlaceUrl}
                   title={`Google Maps preview for ${activeHospitalMap?.name || activeHospital.name}`}
                   className="contact-clinic-location__map"

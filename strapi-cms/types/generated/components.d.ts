@@ -2664,7 +2664,6 @@ export interface WebsiteSettingHospitalLocation extends Struct.ComponentSchema {
     latitude: Schema.Attribute.Decimal;
     location_key: Schema.Attribute.String & Schema.Attribute.Required;
     longitude: Schema.Attribute.Decimal;
-    maps_embed_url: Schema.Attribute.Text;
     maps_place_url: Schema.Attribute.Text;
     name: Schema.Attribute.String & Schema.Attribute.Required;
   };

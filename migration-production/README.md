@@ -364,8 +364,8 @@ exact campus pin unambiguously.
 The repeatable `website-setting.hospital-location` component is registered by
 the Strapi schema and Strapi synchronizes its component/relation storage on
 startup; no standalone SQL migration is needed. The Contact hospital explorer
-reads its name, English display address, coordinates, exact embed URL,
-click-through place URL, and optional localized search query from
+reads its name, English display address, coordinates, and click-through
+place URL from
 `Website Settings → Hospital map locations`, keyed by
 `HIU` or `CIH`. The local seed is
 `migration_scripts/226-seed-website-setting-hospital-locations-local.js` and
@@ -413,10 +413,10 @@ preserves all unrelated sections and existing image data.
 
 Drops the retired `maps_search_query` column from Website Settings hospital
 locations and removes it from saved Content Manager edit/list metadata. The
-frontend now uses the configured embed URL first, then the hospital name and
-address or coordinates as fallback. Deploy the Strapi schema and frontend that
-no longer reference this field, then apply the SQL migration. It is safe if the
-column or saved component layout was already removed.
+frontend uses the hospital's verified coordinates first, then its name and
+address as fallback. Deploy the Strapi schema and frontend that no longer
+reference this field, then apply the SQL migration. It is safe if the column or
+saved component layout was already removed.
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
@@ -434,6 +434,21 @@ before applying it. No content values are seeded or rewritten.
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
   -f migration-production/036-website-hospital-code-free-text.sql
+```
+
+### `037-remove-website-hospital-embed-url.sql`
+
+Drops `maps_embed_url` only from Website Settings hospital locations and
+removes it from that component's saved Content Manager edit/list metadata.
+Maps are generated from each location's latitude and longitude; the English
+display address remains the fallback when coordinates are absent.
+`maps_place_url` remains the verified click-through destination. The separate
+`maps_embed_url` field on About Page hospital chapters is unaffected. Deploy
+the updated Strapi schema and frontend before applying this migration.
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+  -f migration-production/037-remove-website-hospital-embed-url.sql
 ```
 
 ### `031-consolidate-website-hospital-locations.sql`

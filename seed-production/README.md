@@ -138,16 +138,12 @@ it does not use a separate footer address seed or duplicate hospital fields.
 The script refuses to write if the existing HIU record has no reviewed name or
 address, and post-write verification confirms both English display addresses
 plus preservation of HIU coordinates and its verified place URL.
-The HIU record receives a Google embed URL generated from the verified
-hospital CID `16010722763691272719` and the exact facility coordinates
-`10.8424391,106.7115029`. This disambiguates the hospital from Hong Bang
-International University. Its direct `maps_place_url` is restored as the
-hospital's place page rather than a directions URL. A separate search-query
-field is no longer part of the schema. The frontend uses the verified embed URL
-and coordinates while continuing to display the English `address`. CIH's embed
-is generated from the hospital name and verified Vietnamese street address; a
-manually assembled Place ID protobuf previously resolved incorrectly. The CIH
-pin resolves to `10.7410166,106.609125`. Review the CIH map preview before
+The HIU record uses verified coordinates `10.8424391,106.7115029` to generate
+its map pin, disambiguating the hospital from Hong Bang International
+University. Its `maps_place_url` is the verified hospital place page and is
+used as the click-through destination. CIH uses verified coordinates
+`10.7410166,106.609125`. No Google Maps embed URL or search-query field is
+stored in Website Settings. Review both map previews before
 writing.
 Review the HIU/CIH addresses and map URLs in the dry run before writing. Existing
 HIU component metadata is preserved where possible; the canonical English
