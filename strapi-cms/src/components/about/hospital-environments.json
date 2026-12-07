@@ -10,7 +10,7 @@
     "title": { "type": "string", "required": true },
     "description": { "type": "text", "required": true },
     "disclaimer": { "type": "text", "required": true },
-    "cta_label": { "type": "string", "required": true },
+    "cta_label": { "type": "string" },
     "hospitals": { "type": "component", "repeatable": true, "component": "about.hospital-chapter", "required": true, "min": 2, "max": 2 }
   }
 }

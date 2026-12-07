@@ -149,27 +149,21 @@ export interface AboutHeroStat extends Struct.ComponentSchema {
 export interface AboutHospitalChapter extends Struct.ComponentSchema {
   collectionName: 'components_about_hospital_chapters';
   info: {
-    description: 'One editorial location entry; keep exterior/interior imagery replaceable through CMS URLs.';
+    description: 'One editorial location entry with replaceable Strapi Media Library images.';
     displayName: 'Hospital Chapter';
   };
   attributes: {
     abbreviation: Schema.Attribute.String & Schema.Attribute.Required;
     address: Schema.Attribute.Text & Schema.Attribute.Required;
-    chapter: Schema.Attribute.String & Schema.Attribute.Required;
     description: Schema.Attribute.Text & Schema.Attribute.Required;
-    detail_image_alt: Schema.Attribute.String;
-    detail_image_url: Schema.Attribute.Text;
     exterior_image_alt: Schema.Attribute.String & Schema.Attribute.Required;
-    exterior_image_url: Schema.Attribute.Text & Schema.Attribute.Required;
+    exterior_image: Schema.Attribute.Media<'images'> & Schema.Attribute.Required;
     interior_image_alt: Schema.Attribute.String & Schema.Attribute.Required;
-    interior_image_url: Schema.Attribute.Text & Schema.Attribute.Required;
+    interior_image: Schema.Attribute.Media<'images'> & Schema.Attribute.Required;
     maps_directions_url: Schema.Attribute.Text;
-    maps_embed_url: Schema.Attribute.Text;
     name: Schema.Attribute.String & Schema.Attribute.Required;
     short_label: Schema.Attribute.String & Schema.Attribute.Required;
-    short_name: Schema.Attribute.String;
-    source_url: Schema.Attribute.String;
-    website: Schema.Attribute.String & Schema.Attribute.Required;
+    website: Schema.Attribute.String;
   };
 }
 
@@ -180,7 +174,7 @@ export interface AboutHospitalEnvironments extends Struct.ComponentSchema {
     displayName: 'Hospital Environments';
   };
   attributes: {
-    cta_label: Schema.Attribute.String & Schema.Attribute.Required;
+    cta_label: Schema.Attribute.String;
     description: Schema.Attribute.Text & Schema.Attribute.Required;
     disclaimer: Schema.Attribute.Text & Schema.Attribute.Required;
     eyebrow: Schema.Attribute.String;

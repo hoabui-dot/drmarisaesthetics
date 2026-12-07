@@ -26,42 +26,41 @@ if (!ALLOWED_HOSTS.has(baseUrl.hostname)) {
 
 const hospitalStories = [
   {
-    chapter: '01',
     name: 'City International Hospital',
     abbreviation: 'CIH',
-    short_name: 'City International Hospital',
     short_label: 'Established multidisciplinary hospital environment',
     address: 'No. 3, Street 17A, An Lac Ward, Ho Chi Minh City, Vietnam',
     maps_directions_url: mapsDirectionsUrl('No. 3, Street 17A, An Lac Ward, Ho Chi Minh City, Vietnam'),
     website: 'https://cih.com.vn/',
-    source_url: 'https://cih.com.vn/',
     description: 'An established multidisciplinary hospital setting in Ho Chi Minh City, with clinical facilities and supporting medical services.',
-    exterior_image_url: 'https://upload.wikimedia.org/wikipedia/commons/8/8e/City_International_Hospital_Vietnam.jpg',
     exterior_image_alt: 'Exterior of City International Hospital in Ho Chi Minh City, photographed in 2019.',
-    interior_image_url: 'https://isofhcare-backup.s3-ap-southeast-1.amazonaws.com/images/dia-chi-benh-vien-quoc-te-city-binh-tan-tp-ho-chi-minh-ivie-4_7e208d37_c47f_4769_9f33_4cde2ab911ef.jpg',
     interior_image_alt: 'Patient room reference image associated with City International Hospital.',
-    detail_image_url: 'https://cdn.medpro.vn/medpro-production/medpro/topics/bv-quoc-te-city-cih.jpg',
-    detail_image_alt: 'Additional City International Hospital facility reference image.',
   },
   {
-    chapter: '02',
     name: 'Hong Bang International University Hospital',
     abbreviation: 'HIU',
-    short_name: 'Hong Bang Hospital',
     short_label: 'Modern university hospital environment',
     address: '01 Street 10, Van Phuc 1 Residential Area, Hiep Binh Ward, Ho Chi Minh City 700000, Vietnam',
     maps_directions_url: mapsDirectionsUrl('01 Street 10, Van Phuc 1 Residential Area, Hiep Binh Ward, Ho Chi Minh City 700000, Vietnam'),
     website: 'https://hiuhospital.com/',
-    source_url: 'https://hiuhospital.com/lien-he',
     description: 'A multidisciplinary university hospital in Ho Chi Minh City with patient-care and clinical facilities.',
-    exterior_image_url: 'https://hiuhospital.com/_next/image?q=75&url=https%3A%2F%2Fstorage.googleapis.com%2Fhiuh-public-media-production%2Fuploads%2Fcms%2Fcollections%2Ffacilities%2Fkhoi-nha-sanh-chinh.jpg&w=3840',
     exterior_image_alt: 'Main building of Hong Bang International University Hospital, shown on its official website.',
-    interior_image_url: 'https://hiuhospital.com/_next/image?q=75&url=https%3A%2F%2Fstorage.googleapis.com%2Fhiuh-public-media-production%2Fuploads%2Fcms%2Fcollections%2Ffacilities%2Fkhu-noi-tru-tien-nghi.jpg&w=3840',
     interior_image_alt: 'Inpatient room reference image shown on the official Hong Bang International University Hospital website.',
-    detail_image_url: 'https://hiuhospital.com/_next/image?q=75&url=https%3A%2F%2Fstorage.googleapis.com%2Fhiuh-public-media-production%2Fuploads%2Fcms%2Fcollections%2Ffacilities%2Fphong-kham-tieu-chuan.jpg&w=3840',
-    detail_image_alt: 'Consultation room reference image shown on the official Hong Bang International University Hospital website.',
   },
 ]
+
+// These are local-only sample sources. Production uses the image URLs already
+// stored in production About Page records via the dedicated migration script.
+const LOCAL_SAMPLE_IMAGES = {
+  CIH: {
+    exterior_image: 'https://upload.wikimedia.org/wikipedia/commons/8/8e/City_International_Hospital_Vietnam.jpg',
+    interior_image: 'https://isofhcare-backup.s3-ap-southeast-1.amazonaws.com/images/dia-chi-benh-vien-quoc-te-city-binh-tan-tp-ho-chi-minh-ivie-4_7e208d37_c47f_4769_9f33_4cde2ab911ef.jpg',
+  },
+  HIU: {
+    exterior_image: 'https://hiuhospital.com/_next/image?q=75&url=https%3A%2F%2Fstorage.googleapis.com%2Fhiuh-public-media-production%2Fuploads%2Fcms%2Fcollections%2Ffacilities%2Fkhoi-nha-sanh-chinh.jpg&w=3840',
+    interior_image: 'https://hiuhospital.com/_next/image?q=75&url=https%3A%2F%2Fstorage.googleapis.com%2Fhiuh-public-media-production%2Fuploads%2Fcms%2Fcollections%2Ffacilities%2Fkhu-noi-tru-tien-nghi.jpg&w=3840',
+  },
+}
 
 const sampleSection = {
   __component: COMPONENT,
@@ -74,10 +73,11 @@ const sampleSection = {
 }
 
 async function request(pathname, options = {}) {
+  const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData
   const response = await fetch(`${BASE}${pathname}`, {
     ...options,
     headers: {
-      'Content-Type': 'application/json',
+      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
       ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -85,6 +85,24 @@ async function request(pathname, options = {}) {
   const body = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(`${options.method || 'GET'} ${pathname}: ${response.status} ${JSON.stringify(body)}`)
   return body
+}
+
+async function uploadLocalSampleImage(abbreviation, field, url, alt) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`Could not download local sample image for ${abbreviation}.${field}: ${response.status}`)
+  const mime = (response.headers.get('content-type') || '').split(';')[0]
+  if (!mime.startsWith('image/')) throw new Error(`Sample source for ${abbreviation}.${field} did not return an image.`)
+  const bytes = Buffer.from(await response.arrayBuffer())
+  if (!bytes.length || bytes.length > 20 * 1024 * 1024) throw new Error(`Sample image size is invalid for ${abbreviation}.${field}.`)
+  const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[mime] || 'img'
+  const filename = `local-${abbreviation.toLowerCase()}-${field}-${Date.now()}.${extension}`
+  const form = new FormData()
+  form.append('files', new Blob([bytes], { type: mime }), filename)
+  form.append('fileInfo', JSON.stringify({ name: filename, alternativeText: alt }))
+  const result = await request('/api/upload', { method: 'POST', body: form })
+  const media = Array.isArray(result) ? result[0] : null
+  if (!media?.id) throw new Error(`Strapi did not return a media ID for ${abbreviation}.${field}.`)
+  return media.id
 }
 
 function serialize(value) {
@@ -109,10 +127,20 @@ async function main() {
   if (assessmentIndex < 0) throw new Error('About Page is missing about.assessment (OUR APPROACH); refusing to guess placement')
 
   const existing = sections.find((section) => section.__component === COMPONENT)
-  const hospitals = hospitalStories.map((hospital) => {
+  const hospitals = []
+  for (const hospital of hospitalStories) {
     const previous = existing?.hospitals?.find((item) => item.abbreviation === hospital.abbreviation)
-    return { ...(previous?.id ? { id: previous.id } : {}), ...hospital }
-  })
+    const imageFields = {}
+    for (const field of ['exterior_image', 'interior_image']) {
+      const currentMedia = previous?.[field]
+      const existingUrl = previous?.[`${field}_url`]
+      if (currentMedia && typeof currentMedia === 'object' && currentMedia.id) imageFields[field] = currentMedia.id
+      else if (typeof currentMedia === 'number' || typeof currentMedia === 'string') imageFields[field] = currentMedia
+      else if (WRITE) imageFields[field] = await uploadLocalSampleImage(hospital.abbreviation, field, existingUrl || LOCAL_SAMPLE_IMAGES[hospital.abbreviation][field], hospital[`${field}_alt`])
+      else imageFields[field] = null
+    }
+    hospitals.push({ ...(previous?.id ? { id: previous.id } : {}), ...hospital, ...imageFields })
+  }
   const section = { ...(existing?.id ? { id: existing.id } : {}), ...sampleSection, hospitals }
   const withoutOldSection = sections.filter((item) => item.__component !== COMPONENT)
   const refreshedAssessmentIndex = withoutOldSection.findIndex((item) => item.__component === 'about.assessment')
@@ -124,7 +152,7 @@ async function main() {
     aboutDocumentId: document.documentId,
     sectionsBefore: sections.map((item) => item.__component),
     sectionInsertedAfter: 'about.assessment',
-    hospitals: hospitals.map(({ chapter, abbreviation, name, maps_directions_url, exterior_image_url, interior_image_url }) => ({ chapter, abbreviation, name, maps_directions_url, exterior_image_url, interior_image_url })),
+    hospitals: hospitals.map(({ abbreviation, name, maps_directions_url, exterior_image, interior_image }) => ({ abbreviation, name, maps_directions_url, exterior_image, interior_image })),
   }
   console.log(JSON.stringify(report, null, 2))
   if (!WRITE) return
@@ -146,6 +174,10 @@ async function main() {
   const actual = actualSections[actualIndex]
   if (!actual || actual.hospitals?.length !== 2 || actualSections[actualIndex - 1]?.__component !== 'about.assessment') {
     throw new Error('Verification failed: expected exactly two hospitals immediately after OUR APPROACH')
+  }
+  for (const abbreviation of ['HIU', 'CIH']) {
+    const hospital = actual.hospitals.find((item) => item.abbreviation === abbreviation)
+    if (!hospital?.exterior_image || !hospital?.interior_image) throw new Error(`Verification failed: ${abbreviation} exterior/interior Strapi Media fields are missing.`)
   }
   console.log(JSON.stringify({ result: 'seeded', published: PUBLISH, sectionIndex: actualIndex, hospitals: actual.hospitals.map((hospital) => ({ name: hospital.name, abbreviation: hospital.abbreviation })) }, null, 2))
 }

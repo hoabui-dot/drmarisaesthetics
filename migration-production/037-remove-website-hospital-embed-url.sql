@@ -1,6 +1,5 @@
 -- Website Settings maps are now generated from their verified coordinates.
--- Keep maps_embed_url on About Page hospital chapters; this migration only
--- removes the redundant Website Settings component field.
+-- The unused About Page copy is removed separately by migration 038.
 
 BEGIN;
 

@@ -1675,7 +1675,20 @@ export async function getAboutPage(isDraftMode: boolean = false): Promise<any> {
 
     // About content lives directly inside the reorderable dynamic zone.
     // Normalize blocks for the existing section data transformers below.
-    const sectionBlocks = Array.isArray(rawData.sections) ? rawData.sections : [];
+    const rawSectionBlocks = Array.isArray(rawData.sections) ? rawData.sections : [];
+    const sectionBlocks = rawSectionBlocks.map((section: any) => {
+      if (section.__component !== "about.hospital-environments" || !Array.isArray(section.hospitals)) return section;
+      return {
+        ...section,
+        hospitals: section.hospitals.map((hospital: any) => ({
+          ...hospital,
+          // Keep the established frontend view-model keys while sourcing the
+          // actual image assets from Strapi Media Library relations.
+          exterior_image_url: getMediaUrl(hospital.exterior_image),
+          interior_image_url: getMediaUrl(hospital.interior_image),
+        })),
+      };
+    });
     const sectionOf = (component: string) => sectionBlocks.find((block: any) => block.__component === component) || null;
     const data = {
       ...rawData,
@@ -1895,7 +1908,11 @@ export async function getAboutHospitalLocations(isDraftMode: boolean = false): P
     const section = Array.isArray(sections)
       ? sections.find((item: any) => item.__component === "about.hospital-environments")
       : null;
-    return Array.isArray(section?.hospitals) ? section.hospitals : [];
+    return Array.isArray(section?.hospitals) ? section.hospitals.map((hospital: any) => ({
+      ...hospital,
+      exterior_image_url: getMediaUrl(hospital.exterior_image),
+      interior_image_url: getMediaUrl(hospital.interior_image),
+    })) : [];
   } catch {
     return [];
   }

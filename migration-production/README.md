@@ -317,6 +317,13 @@ production. The production content seed is maintained separately under
 `seed-production/`; verify image rights, current addresses, Maps destinations,
 and authorized wording before running it.
 
+Hospital images are migrating from URL text to Strapi Media. Follow the exact
+two-phase sequence in `seed-production/README.md`: read/upload the URLs already
+stored on the production About Page, deploy the Media schema, apply the saved
+Media IDs to the matching hospital slots, verify all four relations, and only
+then run `040-about-hospital-images-to-media.sql`. Never use local sample URLs
+for this production migration.
+
 ### About Page hospital directions links
 
 `025-about-hospital-directions-url.sql` adds the optional
@@ -337,7 +344,7 @@ address review.
 
 Adds the Contact location section's `eyebrow`, `description`, and official
 website button label, and adds `short_name` and `source_url` to canonical About
-hospital records. The Contact explorer reads HIU and CIH details from the About
+hospital records. These legacy fields are removed by migration `039`. The Contact explorer reads HIU and CIH details from the About
 Page hospital-environments records; this avoids maintaining duplicate hospital
 addresses, image URLs, maps, and names in Contact. It also exposes the new
 fields in existing Content Manager layouts. It does not seed or publish content.
@@ -351,13 +358,10 @@ localhost-only migration against production.
 
 ### `027-about-hospital-map-embed-url.sql`
 
-Adds the optional `maps_embed_url` field to canonical hospital records and
-exposes it in the About hospital Content Manager component. For a reliable
-facility pin, editors must copy each hospital's own Google Maps **Share → Embed
-a map** iframe `src` into this field. Do not use a directions URL, invent
-coordinates, or reuse one hospital's embed URL for the other. Until configured,
-the frontend falls back to a name/address search, which may not identify the
-exact campus pin unambiguously.
+Historical migration: added `maps_embed_url` to About hospital chapters. That
+field was not consumed by the frontend and is removed by migration `038`.
+`maps_directions_url` remains the address link; map previews use Website
+Settings coordinates.
 
 ### Website Settings hospital map coordinates
 
@@ -442,13 +446,57 @@ Drops `maps_embed_url` only from Website Settings hospital locations and
 removes it from that component's saved Content Manager edit/list metadata.
 Maps are generated from each location's latitude and longitude; the English
 display address remains the fallback when coordinates are absent.
-`maps_place_url` remains the verified click-through destination. The separate
-`maps_embed_url` field on About Page hospital chapters is unaffected. Deploy
-the updated Strapi schema and frontend before applying this migration.
+`maps_place_url` remains the verified click-through destination. Deploy the
+updated Strapi schema and frontend before applying this migration.
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
   -f migration-production/037-remove-website-hospital-embed-url.sql
+```
+
+### `038-remove-about-hospital-embed-url.sql`
+
+Removes the unused `maps_embed_url` field from About Page hospital chapters and
+its saved Content Manager layout. The About hospital section uses
+`maps_directions_url` for its address link; map previews are sourced from
+Website Settings. The production seed no longer requires or writes this
+duplicate embed value. Deploy the updated Strapi schema before applying the
+migration.
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+  -f migration-production/038-remove-about-hospital-embed-url.sql
+```
+
+### `039-clean-about-hospital-fields.sql`
+
+Removes unused `chapter`, `short_name`, `source_url`, `detail_image_url`, and
+`detail_image_alt` fields from About hospital cards. The repeated card order in
+Strapi now determines display order, and `name` supplies both the hospital
+heading and tab label. The migration also relaxes `website` and section
+`cta_label` to match their optional frontend behavior, and removes the retired
+fields from saved Content Manager layouts. Deploy the updated schemas before
+applying it.
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+  -f migration-production/039-clean-about-hospital-fields.sql
+```
+
+### `040-about-hospital-images-to-media.sql`
+
+Drops the legacy exterior/interior URL columns only after the production image
+migration has uploaded the exact existing production URL assets to Strapi Media
+and verified them in their original HIU/CIH slots. Follow the two-phase
+procedure documented in `seed-production/README.md`; do not run this migration
+before `migrate-about-hospital-images-to-media.js --apply --write --publish`.
+The migration also removes the retired URL fields from saved Content Manager
+layouts. The replacement `exterior_image` and `interior_image` Media fields are
+created and related by Strapi from the deployed schema.
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+  -f migration-production/040-about-hospital-images-to-media.sql
 ```
 
 ### `031-consolidate-website-hospital-locations.sql`
@@ -486,9 +534,10 @@ Website Settings `hospital_locations` entries for canonical names, English
 addresses, and verified map links. The switcher is frontend-only and does not
 add or alter database structure, so no new production SQL migration is needed.
 Before rollout, confirm both HIU and CIH records and their approved exterior
-images are present in the production About Page. The CMS content seed is
-`seed-production/seed-about-us-hospital-environments.js` and must be reviewed
-and run explicitly; it is not invoked by deployment or application startup.
+Media uploads are present in the production About Page. Run the image
+migration before `seed-production/seed-about-us-hospital-environments.js`, then
+review and run that content seed explicitly. Neither script is invoked by
+deployment or application startup.
 
 ## Manual promotion merge
 

@@ -17,16 +17,12 @@ const COMPONENT = 'about.hospital-environments'
 const MAP_COMPONENT = 'contact.map-section'
 const VERIFIED_HOSPITAL_DETAILS = {
   HIU: {
-    short_name: 'Hong Bang Hospital',
     address: '01 Street 10, Van Phuc 1 Residential Area, Hiep Binh Ward, Ho Chi Minh City 700000, Vietnam',
     website: 'https://hiuhospital.com/',
-    source_url: 'https://hiuhospital.com/lien-he',
   },
   CIH: {
-    short_name: 'City International Hospital',
     address: 'No. 3, Street 17A, An Lac Ward, Ho Chi Minh City, Vietnam',
     website: 'https://cih.com.vn/',
-    source_url: 'https://cih.com.vn/',
   },
 }
 
@@ -53,7 +49,7 @@ function serialize(value) {
   if (!value || typeof value !== 'object') return value
   if (value.id && value.url && value.mime) return value.id
   return Object.fromEntries(Object.entries(value)
-    .filter(([key]) => !['documentId', 'createdAt', 'updatedAt', 'publishedAt', 'createdBy', 'updatedBy', 'localizations'].includes(key))
+    .filter(([key]) => !['documentId', 'createdAt', 'updatedAt', 'publishedAt', 'createdBy', 'updatedBy', 'localizations', 'maps_embed_url', 'chapter', 'short_name', 'source_url', 'detail_image_url', 'detail_image_alt'].includes(key))
     .map(([key, item]) => [key, serialize(item)]))
 }
 
@@ -113,7 +109,7 @@ async function main() {
     publish: WRITE && PUBLISH,
     aboutDocumentId: about.documentId,
     contactDocumentId: contact.documentId,
-    hospitals: hospitals.filter((hospital) => VERIFIED_HOSPITAL_DETAILS[hospital.abbreviation]).map(({ abbreviation, name, short_name, address, maps_directions_url, maps_embed_url, source_url }) => ({ abbreviation, name, short_name, address, maps_directions_url, maps_embed_url: maps_embed_url || null, source_url })),
+    hospitals: hospitals.filter((hospital) => VERIFIED_HOSPITAL_DETAILS[hospital.abbreviation]).map(({ abbreviation, name, address, maps_directions_url }) => ({ abbreviation, name, address, maps_directions_url })),
     contactSection: mapSection,
     contactSectionBeforeFaq: faqIndex < 0 || contactLayout.findIndex((section) => section.__component === MAP_COMPONENT) < contactLayout.findIndex((section) => section.__component === 'contact.faq'),
   }, null, 2))
@@ -139,8 +135,8 @@ async function main() {
   const verifiedMap = verifiedLayout.find((section) => section.__component === MAP_COMPONENT)
   const verifiedMapIndex = verifiedLayout.indexOf(verifiedMap)
   const verifiedFaqIndex = verifiedLayout.findIndex((section) => section.__component === 'contact.faq')
-  if (!['HIU', 'CIH'].every((abbr) => verifiedHospitals.some((hospital) => hospital.abbreviation === abbr && hospital.maps_directions_url))) {
-    throw new Error('Verification failed: canonical About hospital records or directions URLs are missing.')
+  if (!['HIU', 'CIH'].every((abbr) => verifiedHospitals.some((hospital) => hospital.abbreviation === abbr && hospital.maps_directions_url && hospital.exterior_image))) {
+    throw new Error('Verification failed: canonical About hospital records, directions URLs, or uploaded exterior media are missing.')
   }
   if (!verifiedMap?.eyebrow || !verifiedMap?.official_website_label || (verifiedFaqIndex >= 0 && verifiedMapIndex > verifiedFaqIndex)) {
     throw new Error('Verification failed: Contact hospital explorer fields or section order are incorrect.')

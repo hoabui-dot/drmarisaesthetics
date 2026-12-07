@@ -13,16 +13,9 @@ gsap.registerPlugin(Flip, ScrollTrigger, useGSAP)
 
 export interface ContactHospitalLocation {
   id?: string | number
-  chapter?: string
   abbreviation: string
   name: string
-  short_name?: string
   address: string
-  description?: string
-  website?: string
-  source_url?: string
-  maps_directions_url?: string
-  maps_embed_url?: string
   exterior_image_url: string
   exterior_image_alt: string
 }
@@ -228,7 +221,7 @@ export function ContactClinicLocationSection({
                 onKeyDown={handleTabKeyDown}
               >
                 <span className="contact-clinic-location__tab-index">0{index + 1}</span>
-                <span className="contact-clinic-location__tab-name">{hospital.short_name || hospital.name}</span>
+                <span className="contact-clinic-location__tab-name">{hospital.name}</span>
               </button>
             )
           })}
@@ -241,7 +234,7 @@ export function ContactClinicLocationSection({
               {activeImage(activeHospital, 'active')}
               <div className="contact-clinic-location__image-caption" aria-live="polite">
                 <MapPin size={16} aria-hidden="true" />
-                <span>{activeHospital.short_name || activeHospital.name}</span>
+                <span>{activeHospital.name}</span>
               </div>
             </div>
           </div>

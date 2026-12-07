@@ -8,6 +8,62 @@ application startup, or schema migrations.
 
 Script: `seed-about-us-hospital-environments.js`
 
+Hospital exterior/interior image migration:
+`migrate-about-hospital-images-to-media.js`. Production already contains the
+reviewed image URLs in the About Page CMS records. The migration must read and
+upload those exact live values; do not use local seed sample URLs or substitute
+another asset.
+
+### Migrate existing production image URLs into Strapi Media
+
+This is a two-phase content migration because the old production schema stores
+image URLs while the new schema stores Media relations.
+
+1. With the current production Strapi schema still serving
+   `exterior_image_url` and `interior_image_url`, run a dry run:
+
+   ```sh
+   STRAPI_URL="<verified-production-strapi-url>" \
+   STRAPI_API_TOKEN="<scoped-token>" \
+   node seed-production/migrate-about-hospital-images-to-media.js --prepare
+   ```
+
+   Confirm the four printed source URLs are the current production values for
+   HIU and CIH. This phase does not upload or change page content.
+
+2. Upload those exact source files into Strapi Media Library and store their
+   IDs in a local, permission-restricted manifest:
+
+   ```sh
+   STRAPI_URL="<verified-production-strapi-url>" \
+   STRAPI_API_TOKEN="<scoped-token>" \
+   ALLOW_PRODUCTION_WRITE=YES \
+   HOSPITAL_MEDIA_MANIFEST="/secure/path/about-hospital-media-manifest.json" \
+   node seed-production/migrate-about-hospital-images-to-media.js --prepare --write
+   ```
+
+3. Deploy the Strapi schema with required Media fields `exterior_image` and
+   `interior_image`. Do not run migration `040` yet.
+
+4. Apply the saved Media IDs to the same HIU/CIH exterior/interior slots and
+   publish. The manifest must target the same production origin:
+
+   ```sh
+   STRAPI_URL="<verified-production-strapi-url>" \
+   STRAPI_API_TOKEN="<scoped-token>" \
+   ALLOW_PRODUCTION_WRITE=YES \
+   HOSPITAL_MEDIA_MANIFEST="/secure/path/about-hospital-media-manifest.json" \
+   node seed-production/migrate-about-hospital-images-to-media.js --apply --write --publish
+   ```
+
+5. Verify all four published image relations in Content Manager and only then
+   apply `migration-production/040-about-hospital-images-to-media.sql` to drop
+   the obsolete URL columns. Keep the manifest outside the repository.
+
+The migration is explicit and guarded. It preserves each current production
+image in its corresponding hospital/slot, accepts only HTTPS image responses,
+and never runs from Docker, bootstrap, or application startup.
+
 The script inserts or replaces the `about.hospital-environments` dynamic-zone
 section immediately after `about.assessment` (OUR APPROACH), while preserving
 all other About Page sections. It writes the draft and publishes it only when
@@ -16,9 +72,9 @@ both `--write` and `--publish` are supplied.
 ### Required production review/configuration
 
 The repository intentionally does not contain production URLs or API tokens.
-The facility-specific map coordinates/embed URLs are the reviewed values
-already used by Website Settings. Before a production run, the operator/AI doing
-that deployment must:
+The About hospital section stores directions links; map previews use the
+facility coordinates already maintained in Website Settings. Before a
+production run, the operator/AI doing that deployment must:
 
 1. Obtain the correct HTTPS Strapi production base URL and a least-privilege
    API token from the authorized operator. Supply them only as environment
@@ -26,10 +82,9 @@ that deployment must:
 2. Verify hospital names, current addresses, public wording, image rights,
    image attribution, and the clinic/hospital relationship disclaimer.
 3. Review the complete dry-run output against the production About Page and
-   confirm the schema including `maps_directions_url` and `maps_embed_url` is
-   deployed. Directions use the verified facility coordinates (not ambiguous
-   address/name search); the map embeds use the reviewed facility-specific URLs
-   shared with Website Settings.
+   confirm the schema including `maps_directions_url` is deployed. Directions
+   use the verified facility coordinates (not ambiguous address/name search);
+   map previews use the coordinates in Website Settings.
 
 ### Safe execution
 
@@ -54,8 +109,7 @@ node seed-production/seed-about-us-hospital-environments.js --write --publish
 The script rejects HTTP targets, missing credentials, unreviewed content, and
 writes without both explicit flags. It validates the coordinate-based
 directions URLs against Google Maps HTTPS hosts and verifies that exactly two
-hospital entries, directions URLs, and facility-specific map embeds were saved
-after publishing.
+hospital entries and directions URLs were saved after publishing.
 
 ## Contact dual-hospital location explorer
 
@@ -63,17 +117,15 @@ Script: `seed-contact-dual-hospital-explorer.js`
 
 The Contact section uses the hospital records already maintained in the About
 Page `about.hospital-environments` section as its single source of truth. This
-seed updates the verified HIU/CIH names, short names, addresses, official/source
-URLs, and directions links there; it updates the Contact `contact.map-section`
+seed updates the verified HIU/CIH names, addresses, official websites, and
+directions links there; it updates the Contact `contact.map-section`
 heading/copy and moves that section above FAQ if necessary. Existing hospital
 images and all unrelated About/Contact blocks are preserved. It does not create
-or invent hospital imagery, coordinates, clinical claims, or map pins. The About
-seed supplies each hospital's reviewed `maps_embed_url`; it is
-preserved here. The URLs are facility-specific and sourced from the same
-verified map configuration as Website Settings. Never reuse one hospital's map
-URL for the other. The frontend uses these exact embeds; a production write is
-blocked until both distinct embed URLs are present, and the dry-run output
-reports them for review.
+or invent hospital imagery, coordinates, clinical claims, or map pins. The
+Contact map reads canonical coordinates from Website Settings. About records
+retain `maps_directions_url` for their address action; the unused About-level
+`maps_embed_url` is removed by migration `038` and is no longer required by
+this seed.
 
 The supplied official references are:
 
@@ -180,8 +232,10 @@ Strapi schema, run the content seeds in this order:
 1. `migrate-website-setting-hospital-locations.js` — creates/normalizes the
    canonical HIU/CIH Website Settings records.
 2. `seed-about-us-hospital-environments.js` — adds the two About hospital
-   records, including their verified direction and embed URLs, while preserving
-   other About sections.
+   records, including their verified directions URLs and required imagery,
+   while preserving other About sections. The order of hospital items in
+   Strapi controls their display order, and each hospital name is also used as
+   its tab label.
 3. `seed-contact-dual-hospital-explorer.js` — updates Contact and its canonical
    About records; it requires the About section from step 2.
 4. `seed-treatments-overview-hospital-image.js` is independent and may be run
@@ -247,12 +301,13 @@ links. No new content type or field is introduced. The consultation form and
 its submission flow are unchanged.
 
 Before production rollout, ensure the About Page hospital-environments
-section contains exactly one HIU and one CIH record with approved exterior
-image URLs/alt text. The existing `seed-about-us-hospital-environments.js`
-content seed can create/update those records; review image rights and the full
-dry-run output, and supply verified Google Maps directions links as described
-in that script's section above. The HIU display address in the seed is aligned
-with Website Settings. Apply structural migrations 026–031 only if they have
+section contains exactly one HIU and one CIH record with exterior and interior
+Strapi Media relations and reviewed alt text. Run the image migration described
+above before `seed-about-us-hospital-environments.js`; the content seed
+preserves uploaded media IDs and never writes sample image URLs. Review image
+rights and the full dry-run output, and supply verified Google Maps directions
+links as described in that script's section above. The HIU display address in
+the seed is aligned with Website Settings. Apply structural migrations 026–031 only if they have
 not already been applied for the existing hospital section/Website Settings
 schema; this showcase itself requires no additional SQL migration.
 

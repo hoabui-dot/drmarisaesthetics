@@ -12,7 +12,6 @@ gsap.registerPlugin(ScrollTrigger, useGSAP)
 export interface HospitalShowcaseItem {
   abbreviation: string
   name: string
-  short_name?: string
   address: string
   maps_directions_url?: string
   exterior_image_url: string
@@ -178,7 +177,7 @@ export function DeepPlaneHospitalShowcase({
             className={`deep-plane-hospital-showcase__tab${selected ? ' is-active' : ''}`}
             onClick={() => selectHospital(hospital)}
             onKeyDown={handleTabKeyDown}
-          >{hospital.short_name || (hospital.abbreviation === 'HIU' ? 'HIU Hospital' : 'CIH Hospital')}</button>
+          >{hospital.name}</button>
         })}
       </div>
 

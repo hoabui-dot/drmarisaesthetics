@@ -6,7 +6,6 @@ import type { WebsiteHospitalMapLocation } from '@/src/types/strapi'
 
 export interface AboutHospitalChapter {
   id?: number | string
-  chapter: string
   name: string
   abbreviation: string
   short_label: string
@@ -18,8 +17,6 @@ export interface AboutHospitalChapter {
   exterior_image_alt: string
   interior_image_url: string
   interior_image_alt: string
-  detail_image_url?: string
-  detail_image_alt?: string
 }
 
 export interface AboutHospitalEnvironmentsData {
@@ -27,7 +24,7 @@ export interface AboutHospitalEnvironmentsData {
   title: string
   description: string
   disclaimer: string
-  cta_label: string
+  cta_label?: string
   hospitals: AboutHospitalChapter[]
 }
 
