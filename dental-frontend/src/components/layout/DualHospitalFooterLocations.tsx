@@ -1,8 +1,6 @@
 import { ArrowUpRight, MapPin } from 'lucide-react'
 import type { WebsiteHospitalMapLocation } from '@/src/types/strapi'
 
-const HOSPITAL_ORDER: WebsiteHospitalMapLocation['locationKey'][] = ['HIU', 'CIH']
-
 function getDirectionsUrl(location: WebsiteHospitalMapLocation) {
   const destination = Number.isFinite(location.latitude) && Number.isFinite(location.longitude)
     ? `${location.latitude},${location.longitude}`
@@ -11,10 +9,7 @@ function getDirectionsUrl(location: WebsiteHospitalMapLocation) {
 }
 
 export function DualHospitalFooterLocations({ locations }: { locations: WebsiteHospitalMapLocation[] }) {
-  const hospitals = HOSPITAL_ORDER.flatMap((key) => {
-    const location = locations.find((item) => item.locationKey === key && item.name && item.address)
-    return location ? [location] : []
-  })
+  const hospitals = locations.filter((location) => location.locationKey.trim() && location.name && location.address)
 
   return <>
     {hospitals.map((location) => (

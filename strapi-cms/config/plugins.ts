@@ -22,6 +22,11 @@ export default ({ env }) => ({
     enabled: true,
     resolve: "./src/plugins/backup-manager",
   },
+
+  "booking-reports": {
+    enabled: true,
+    resolve: "./src/plugins/booking-reports",
+  },
   "seo-manager": {
     enabled: true,
     resolve: "./src/plugins/seo-manager",

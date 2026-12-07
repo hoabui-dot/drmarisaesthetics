@@ -8597,3 +8597,9 @@
     padding-top: .75rem;
   }
 }
+
+/* Keep the homepage hero portrait centered horizontally and anchored at the
+   top edge, so the subject remains in frame as the image scales responsively. */
+.stitch-homepage .stitch-home-hero__image img {
+  object-position: center top !important;
+}

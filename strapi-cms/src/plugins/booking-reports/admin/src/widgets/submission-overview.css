@@ -1,0 +1,20 @@
+.submission-overview { border: 1px solid #e6e9f0; border-radius: 10px; }
+.submission-overview__header { margin-bottom: 20px; }
+.submission-overview__layout { display: grid; grid-template-columns: minmax(250px, 0.78fr) minmax(360px, 1.5fr); gap: 24px; align-items: stretch; }
+.submission-overview__left { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
+.submission-overview__metric { position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; align-items: center; min-height: 88px; overflow-wrap: anywhere; border: 1px solid #e6e9f0; border-left: 3px solid #4945ff; border-radius: 8px; box-shadow: 0 2px 8px rgb(33 39 54 / 5%); }
+.submission-overview__metric--violet { border-left-color: #8f6bd1; }
+.submission-overview__metric--green { border-left-color: #328048; }
+.submission-overview__metric-icon { display: inline-flex; grid-row: 1 / span 2; width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 8px; background: #eeedff; color: #4945ff; }
+.submission-overview__metric--violet .submission-overview__metric-icon { background: #f2edfa; color: #7954ad; }
+.submission-overview__metric--green .submission-overview__metric-icon { background: #eaf5ee; color: #328048; }
+.submission-overview__metric-icon svg { width: 19px; height: 19px; stroke-width: 1.8; }
+.submission-overview__metric p { margin: 2px 0 0; }
+.submission-overview__button { display: flex; width: 100%; min-height: 44px; justify-content: center; margin-top: auto; border: 1px solid #c7cad1; border-radius: 8px; }
+.submission-overview__button > span { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.submission-overview__right { display: flex; min-width: 0; flex-direction: column; padding: 18px; border: 1px solid #e6e9f0; border-radius: 8px; background: #fbfbfd; }
+.submission-overview__chart-title { min-height: 28px; }
+.submission-overview__chart-title > svg { flex: 0 0 auto; color: #4945ff; }
+.submission-overview__chart { flex: 1; width: 100%; min-height: 320px; margin-top: 12px; }
+@media (max-width: 900px) { .submission-overview__layout { grid-template-columns: minmax(220px, 0.85fr) minmax(280px, 1.15fr); gap: 16px; } }
+@media (max-width: 680px) { .submission-overview__layout { grid-template-columns: minmax(0, 1fr); } .submission-overview__right { min-height: 340px; } .submission-overview__chart { min-height: 280px; } }

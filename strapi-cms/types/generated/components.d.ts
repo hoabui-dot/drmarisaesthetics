@@ -2662,12 +2662,10 @@ export interface WebsiteSettingHospitalLocation extends Struct.ComponentSchema {
   attributes: {
     address: Schema.Attribute.Text & Schema.Attribute.Required;
     latitude: Schema.Attribute.Decimal;
-    location_key: Schema.Attribute.Enumeration<['HIU', 'CIH']> &
-      Schema.Attribute.Required;
+    location_key: Schema.Attribute.String & Schema.Attribute.Required;
     longitude: Schema.Attribute.Decimal;
     maps_embed_url: Schema.Attribute.Text;
     maps_place_url: Schema.Attribute.Text;
-    maps_search_query: Schema.Attribute.Text;
     name: Schema.Attribute.String & Schema.Attribute.Required;
   };
 }

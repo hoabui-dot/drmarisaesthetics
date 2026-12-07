@@ -116,7 +116,9 @@ the production HIU field with the verified place link supplied by the site
 owner; CIH remains unchanged unless its own place URL is separately verified.
 
 Apply `031-consolidate-website-hospital-locations.sql` after verifying the
-manual content seed. Then apply `032-website-hospital-map-search-query.sql`:
+manual content seed. `032-website-hospital-map-search-query.sql` is retained
+as historical migration history only; `035` removes that retired field from
+existing databases.
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migration-production/031-consolidate-website-hospital-locations.sql
@@ -125,11 +127,9 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migration-production/032-website-hosp
 
 ### `032-website-hospital-map-search-query.sql`
 
-Adds optional `maps_search_query` to Website Settings hospital locations. This
-separates Google Maps geocoding text from the English address displayed in the
-UI. The corresponding production content seed stores the verified Vietnamese
-HIU facility name/address here, while leaving the English display address and
-existing place URL intact. Apply this migration before running the seed.
+Historical migration: added optional `maps_search_query` to Website Settings
+hospital locations. It is superseded by migration `035`; current code and
+production content seeds must not add or depend on this field.
 
 ## Current migrations
 
@@ -389,11 +389,10 @@ content.
 Removes the redundant per-hospital `zoom` field from component storage and its
 persisted Content Manager layout. Each canonical embed URL already defines its
 zoom level; fallback maps use a fixed frontend default. Keep latitude and
-longitude for fallback directions/maps, `maps_place_url` for the clickable
-Google Maps destination, and `maps_search_query` for localized fallback search
-when an embed URL is unavailable. Deploy the matching schema/frontend, then
-apply this structural migration. After applying earlier migrations through 033,
-apply the Treatments image-stack extension:
+longitude for fallback directions/maps and `maps_place_url` for the clickable
+Google Maps destination. Deploy the matching schema/frontend, then apply this
+structural migration. After applying earlier migrations through 033, apply the
+Treatments image-stack extension:
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
@@ -409,6 +408,33 @@ updated Strapi schema and frontend, use
 `seed-production/seed-treatments-overview-hospital-image.js` to populate only
 the Overview's CIH image URL and alt text. The seed is dry-run by default and
 preserves all unrelated sections and existing image data.
+
+### `035-remove-website-hospital-map-search-query.sql`
+
+Drops the retired `maps_search_query` column from Website Settings hospital
+locations and removes it from saved Content Manager edit/list metadata. The
+frontend now uses the configured embed URL first, then the hospital name and
+address or coordinates as fallback. Deploy the Strapi schema and frontend that
+no longer reference this field, then apply the SQL migration. It is safe if the
+column or saved component layout was already removed.
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+  -f migration-production/035-remove-website-hospital-map-search-query.sql
+```
+
+### `036-website-hospital-code-free-text.sql`
+
+Changes `Website Settings → Hospital map locations → Hospital code` from the
+fixed `HIU`/`CIH` enum to a required free-text value. The migration removes any
+database check constraint that enforces the old enum and converts the column
+to `varchar(255)`, preserving existing codes. Deploy the updated Strapi schema
+before applying it. No content values are seeded or rewritten.
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+  -f migration-production/036-website-hospital-code-free-text.sql
+```
 
 ### `031-consolidate-website-hospital-locations.sql`
 

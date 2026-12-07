@@ -20,14 +20,13 @@ export interface HospitalShowcaseItem {
 }
 
 interface HospitalMapLocation {
-  locationKey: 'HIU' | 'CIH'
+  locationKey: string
   name: string
   address: string
   latitude?: number
   longitude?: number
   mapsEmbedUrl?: string
   mapsPlaceUrl?: string
-  mapsSearchQuery?: string
 }
 
 export function DeepPlaneHospitalShowcase({
@@ -68,7 +67,7 @@ export function DeepPlaneHospitalShowcase({
   const active = hospitals.find((hospital) => hospital.abbreviation === activeId) || hospitals[0]
   const activeMapQuery = active?.mapLocation?.latitude != null && active.mapLocation.longitude != null
     ? `${active.mapLocation.latitude},${active.mapLocation.longitude}`
-    : active?.mapLocation?.mapsSearchQuery || `${active?.name || ''}, ${active?.address || ''}`
+    : `${active?.name || ''}, ${active?.address || ''}`
 
   useEffect(() => {
     hospitals.forEach((hospital) => {

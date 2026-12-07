@@ -230,14 +230,13 @@ export interface WebsiteSettingBookingForm {
 
 export interface WebsiteHospitalMapLocation {
   id?: number;
-  locationKey: 'HIU' | 'CIH';
+  locationKey: string;
   name: string;
   address: string;
   latitude?: number;
   longitude?: number;
   mapsEmbedUrl?: string;
   mapsPlaceUrl?: string;
-  mapsSearchQuery?: string;
 }
 
 export interface WebsiteSetting {

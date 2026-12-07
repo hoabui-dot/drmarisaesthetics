@@ -12,15 +12,14 @@
 FROM node:22-alpine AS build
 
 # Install native dependencies required by Strapi plugins
-RUN apk update && apk add --no-cache \
+RUN apk add --no-cache \
     build-base \
     gcc \
     autoconf \
     automake \
     zlib-dev \
     libpng-dev \
-    vips-dev \
-    postgresql16-client > /dev/null 2>&1
+    vips-dev
 
 ARG NODE_ENV=production
 ENV NODE_ENV=${NODE_ENV}
@@ -48,7 +47,7 @@ RUN npm run build
 FROM node:22-alpine
 
 # Install native runtime dependencies
-RUN apk update && apk add --no-cache \
+RUN apk add --no-cache \
     build-base \
     gcc \
     autoconf \
@@ -56,8 +55,7 @@ RUN apk update && apk add --no-cache \
     zlib-dev \
     libpng-dev \
     vips-dev \
-    postgresql16-client \
-    su-exec > /dev/null 2>&1
+    su-exec
 
 ARG NODE_ENV=production
 ENV NODE_ENV=${NODE_ENV}
@@ -67,6 +65,13 @@ WORKDIR /opt/app
 # Copy necessary files from the build stage
 COPY --chown=node:node --from=build /opt/node_modules ./node_modules
 COPY --chown=node:node --from=build /opt/app ./
+# Keep the local booking-reports plugin's server entrypoints explicit in the
+# runtime image. Its admin bundle is compiled into /opt/app/build above; Strapi
+# still resolves the plugin package metadata and server API from src/plugins at
+# startup. The package dependencies (recharts and lucide-react) are installed
+# from package-lock.json in the build stage and copied with node_modules.
+COPY --chown=node:node --from=build /opt/app/src/plugins/booking-reports/package.json ./src/plugins/booking-reports/package.json
+COPY --chown=node:node --from=build /opt/app/src/plugins/booking-reports/strapi-server.js ./src/plugins/booking-reports/strapi-server.js
 COPY --chown=root:root docker-entrypoint.sh /usr/local/bin/strapi-entrypoint
 RUN chmod 755 /usr/local/bin/strapi-entrypoint
 

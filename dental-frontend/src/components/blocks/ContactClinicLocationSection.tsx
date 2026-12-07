@@ -36,7 +36,7 @@ interface ClinicLocationData {
 export interface ContactMapSettings {
   phonePrimary?: string
   openingHours?: string
-  hospitalLocations?: Array<{ locationKey: 'HIU' | 'CIH'; name: string; address: string; latitude?: number; longitude?: number; mapsEmbedUrl?: string; mapsPlaceUrl?: string; mapsSearchQuery?: string }>
+  hospitalLocations?: Array<{ locationKey: string; name: string; address: string; latitude?: number; longitude?: number; mapsEmbedUrl?: string; mapsPlaceUrl?: string }>
   contactMethods?: Array<{ type: string; label: string; href: string; color?: string; order?: number }>
 }
 
@@ -177,12 +177,9 @@ export function ContactClinicLocationSection({
 
   if (!activeHospital || hospitals.length === 0) return null
 
-  // Search by the hospital's known place text so Google can load its place
-  // preview card. Raw coordinates draw a pin but often produce "Place info
-  // couldn't load" because they do not identify a Google place. HIU can use a
-  // Vietnamese search string from Website Settings; CIH falls back to English.
-  const activeMapQuery = activeHospitalMap?.mapsSearchQuery?.trim()
-    || `${activeHospitalMap?.name || activeHospital.name}, ${activeHospitalMap?.address || activeHospital.address}`
+  // Search using the selected hospital's configured name and address when no
+  // verified embed URL is available. The address shown in the UI stays English.
+  const activeMapQuery = `${activeHospitalMap?.name || activeHospital.name}, ${activeHospitalMap?.address || activeHospital.address}`
   const activeImage = (hospital: ContactHospitalLocation, kind: 'active' | 'outgoing') => (
     <Image
       key={`${kind}-${hospitalId(hospital)}`}

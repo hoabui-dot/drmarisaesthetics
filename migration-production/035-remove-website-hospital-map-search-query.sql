@@ -1,14 +1,14 @@
--- The per-location zoom field is redundant: the canonical Google Maps embed
--- URL already carries its own zoom level. Keep the frontend's fallback zoom
--- fixed in code rather than exposing a setting that cannot affect valid embeds.
+-- Remove the redundant localized search-query field. Hospital maps now use
+-- the verified Google Maps embed URL, with the configured name/address and
+-- coordinates as safe fallbacks. Keep the display address in English.
 
 BEGIN;
 
 ALTER TABLE IF EXISTS public.components_website_setting_hospital_locations
-  DROP COLUMN IF EXISTS zoom;
+  DROP COLUMN IF EXISTS maps_search_query;
 
--- Remove stale component metadata/layout so the deleted field does not remain
--- visible in a customized Strapi Content Manager configuration.
+-- Remove the retired field from any saved component edit/list layout and
+-- field metadata so it cannot remain visible after Strapi loads the new schema.
 WITH component_config AS (
   SELECT key, value::jsonb AS config
   FROM public.strapi_core_store_settings
@@ -17,7 +17,7 @@ WITH component_config AS (
   SELECT component_config.key,
          rows.row_order,
          jsonb_agg(fields.field ORDER BY fields.field_order)
-           FILTER (WHERE fields.field->>'name' <> 'zoom') AS row_fields
+           FILTER (WHERE fields.field->>'name' <> 'maps_search_query') AS row_fields
   FROM component_config
   CROSS JOIN LATERAL jsonb_array_elements(
     COALESCE(component_config.config #> '{layouts,edit}', '[]'::jsonb)
@@ -38,11 +38,11 @@ SET value = jsonb_set(
         jsonb_set(component_config.config, '{layouts,edit}',
           COALESCE(new_edit_layout.layout, '[]'::jsonb), true),
         '{layouts,list}',
-        COALESCE(component_config.config #> '{layouts,list}', '[]'::jsonb) - 'zoom',
+        COALESCE(component_config.config #> '{layouts,list}', '[]'::jsonb) - 'maps_search_query',
         true
       ),
       '{metadatas}',
-      COALESCE(component_config.config->'metadatas', '{}'::jsonb) - 'zoom',
+      COALESCE(component_config.config->'metadatas', '{}'::jsonb) - 'maps_search_query',
       true
     )::text
 FROM component_config

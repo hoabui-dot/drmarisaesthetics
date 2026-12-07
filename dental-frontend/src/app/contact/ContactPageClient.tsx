@@ -47,10 +47,10 @@ function resolveGlobalContacts(settings?: ContactMapSettings) {
 
 function resolveGlobalLocations(settings?: ContactMapSettings) {
   if (!settings) return []
-  const facilityOrder = { HIU: 0, CIH: 1 }
+  const facilityOrder: Record<string, number> = { HIU: 0, CIH: 1 }
   return [...(settings.hospitalLocations || [])]
     .filter((location) => location.name.trim() && location.address.trim())
-    .sort((a, b) => facilityOrder[a.locationKey] - facilityOrder[b.locationKey])
+    .sort((a, b) => (facilityOrder[a.locationKey] ?? 2) - (facilityOrder[b.locationKey] ?? 2))
     .map((location) => ({
       label: location.name,
       address: location.address,

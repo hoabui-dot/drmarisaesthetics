@@ -573,8 +573,7 @@ export async function getWebsiteSetting(isDraftMode: boolean = false): Promise<W
         longitude: location.longitude == null ? undefined : Number(location.longitude),
         mapsEmbedUrl: location.maps_embed_url || undefined,
         mapsPlaceUrl: location.maps_place_url || undefined,
-        mapsSearchQuery: location.maps_search_query || undefined,
-      })).filter((location: any) => ['HIU', 'CIH'].includes(location.locationKey) && location.name && location.address) : [],
+      })).filter((location: any) => location.locationKey?.trim() && location.name && location.address) : [],
       headerNavigation: Array.isArray(value.header_navigation) ? value.header_navigation.map((item: any) => ({
         id: item.id,
         label: item.label || '',

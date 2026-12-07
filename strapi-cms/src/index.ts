@@ -26,8 +26,8 @@ async function ensureContentManagerFieldPermissions(strapi: any) {
     'api::website-setting.website-setting': [
       'hospital_locations',
       'hospital_locations.location_key', 'hospital_locations.name', 'hospital_locations.address',
-      'hospital_locations.latitude', 'hospital_locations.longitude', 'hospital_locations.zoom',
-      'hospital_locations.maps_embed_url', 'hospital_locations.maps_place_url', 'hospital_locations.maps_search_query',
+      'hospital_locations.latitude', 'hospital_locations.longitude',
+      'hospital_locations.maps_embed_url', 'hospital_locations.maps_place_url',
       'blog_categories', 'blog_categories.category_id', 'blog_categories.label', 'blog_categories.icon',
       'service_categories', 'service_categories.category_id', 'service_categories.label', 'service_categories.icon',
     ],
@@ -46,9 +46,13 @@ async function ensureContentManagerFieldPermissions(strapi: any) {
       .where({ subject })
       .whereIn('action', actions)
       .select(['id', 'action', 'properties'])
+    const removedWebsiteSettingFields = subject === 'api::website-setting.website-setting'
+      ? new Set(['hospital_locations.zoom', 'hospital_locations.maps_search_query'])
+      : new Set<string>()
     const completeFields = [...new Set([
       ...requiredFields,
-      ...permissions.flatMap((permission: any) => getPermissionFields(permission.properties)),
+      ...permissions.flatMap((permission: any) => getPermissionFields(permission.properties))
+        .filter((field: string) => !removedWebsiteSettingFields.has(field)),
     ])]
 
     for (const permission of permissions) {
