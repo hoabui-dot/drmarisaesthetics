@@ -1,85 +1,263 @@
 .drmaris-settings-section {
   overflow: hidden;
   margin-bottom: 16px;
-  border: 1px solid var(--strapi-neutral150, #e5e5ee);
+  border: 1px solid var(--drmaris-admin-border, var(--strapi-neutral150, #e5e5ee));
   border-radius: 10px;
-  background: var(--strapi-neutral0, #fff);
-  box-shadow: 0 2px 8px rgb(50 50 77 / 8%);
+  background: var(--drmaris-admin-surface, var(--strapi-neutral0, #fff));
+  box-shadow: 0 2px 8px var(--drmaris-admin-shadow, rgb(50 50 77 / 8%));
   scroll-margin-top: 96px;
 }
 
 .drmaris-settings-toggle {
   display: flex;
   width: 100%;
-  min-height: 68px;
+  min-height: 72px;
   box-sizing: border-box;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   padding: 14px 20px;
   border: 0;
   border-bottom: 1px solid transparent;
-  background: var(--strapi-neutral0, #fff);
-  color: var(--strapi-neutral800, #32324d);
+  background: var(--drmaris-admin-surface, var(--strapi-neutral0, #fff));
+  color: var(--drmaris-admin-text, var(--strapi-neutral800, #32324d));
   cursor: pointer;
   font: inherit;
   text-align: left;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background-color 160ms ease, border-color 160ms ease;
 }
 
-.drmaris-settings-toggle:hover,
-.drmaris-settings-toggle:focus-visible,
-.drmaris-settings-section.is-open > .drmaris-settings-toggle {
-  background: var(--strapi-neutral100, #f6f6f9);
+.drmaris-settings-toggle:hover {
+  background: var(--drmaris-admin-surface-subtle, var(--strapi-neutral100, #f6f6f9));
 }
 
 .drmaris-settings-toggle:focus-visible {
-  outline: 2px solid var(--strapi-primary600, #4945ff);
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--drmaris-admin-primary, var(--strapi-primary600, #4945ff));
   outline-offset: -2px;
 }
 
 .drmaris-settings-section.is-open > .drmaris-settings-toggle {
-  border-bottom-color: var(--strapi-neutral150, #e5e5ee);
+  border-bottom-color: var(--drmaris-admin-border, var(--strapi-neutral150, #e5e5ee));
+  background: var(--drmaris-admin-surface-subtle, var(--strapi-neutral100, #f6f6f9));
+}
+
+.drmaris-settings-section-icon {
+  display: inline-flex;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--drmaris-admin-primary-soft, #f0f0ff);
+  color: var(--drmaris-admin-primary-text, var(--strapi-primary600, #271fe0));
+}
+
+.drmaris-settings-section-icon svg {
+  width: 19px;
+  height: 19px;
 }
 
 .drmaris-settings-copy {
   display: flex;
   min-width: 0;
+  flex: 1;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
+  overflow-wrap: anywhere;
 }
 
 .drmaris-settings-heading {
+  color: var(--drmaris-admin-text, var(--strapi-neutral800, #32324d));
   font-size: 14px;
   font-weight: 700;
   line-height: 1.35;
 }
 
 .drmaris-settings-copy small {
-  color: var(--strapi-neutral600, #666687);
+  color: var(--drmaris-admin-text-muted, var(--strapi-neutral600, #666687));
   font-size: 12px;
   font-weight: 400;
   line-height: 1.45;
+  white-space: normal;
 }
 
-.drmaris-settings-icon {
+.drmaris-settings-section label,
+.drmaris-settings-section legend {
+  max-width: 100%;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.drmaris-ratio-recommendation-label,
+.drmaris-ratio-recommendation-label span,
+.drmaris-ratio-recommendation-label div {
+  max-width: 100% !important;
+  overflow: visible !important;
+  overflow-wrap: anywhere !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+}
+
+.drmaris-settings-chevron {
   display: inline-flex;
   width: 24px;
   height: 24px;
   flex: 0 0 24px;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--strapi-neutral300, #c0c0cf);
-  border-radius: 50%;
-  color: var(--strapi-primary600, #4945ff);
-  font-size: 18px;
-  line-height: 1;
+  color: var(--drmaris-admin-text-muted, var(--strapi-neutral600, #666687));
+  transition: color 180ms ease, transform 180ms ease;
+}
+
+.drmaris-settings-chevron svg {
+  width: 19px;
+  height: 19px;
+}
+
+.drmaris-settings-section.is-open > .drmaris-settings-toggle .drmaris-settings-chevron {
+  color: var(--drmaris-admin-primary-text, var(--strapi-primary600, #271fe0));
+  transform: rotate(180deg);
 }
 
 .drmaris-settings-section > [hidden] {
   display: none !important;
 }
 
+@media (max-width: 640px) {
+  .drmaris-settings-toggle {
+    min-height: 68px;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .drmaris-settings-section-icon {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+
+  .drmaris-settings-copy small {
+    font-size: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .drmaris-settings-toggle { transition: none; }
+  .drmaris-settings-toggle,
+  .drmaris-settings-chevron {
+    transition: none;
+  }
+}
+
+/* Content Manager edit view: keep native Strapi panels mounted in place,
+   while presenting them as a compact action row above the editing canvas. */
+@media (min-width: 1200px) {
+  .drmaris-cm-edit-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    grid-auto-flow: row;
+    align-content: start;
+  }
+
+  .drmaris-cm-edit-main {
+    grid-column: 1 / -1 !important;
+    grid-row: 2;
+    min-width: 0;
+  }
+
+  .drmaris-cm-edit-side {
+    grid-column: 1 / -1 !important;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .drmaris-cm-panel-list {
+    display: grid !important;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 16px !important;
+    padding: 12px;
+    border: 1px solid var(--drmaris-admin-border, var(--strapi-neutral150, #e5e5ee));
+    border-radius: 10px;
+    background: var(--drmaris-admin-surface, var(--strapi-neutral0, #fff));
+    box-shadow: 0 2px 8px var(--drmaris-admin-shadow, rgb(50 50 77 / 8%));
+  }
+
+  .drmaris-cm-panel-list > .drmaris-cm-entry-panel {
+    width: 100% !important;
+    max-width: 100%;
+    align-self: flex-start;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .drmaris-cm-panel-list > .drmaris-cm-entry-panel {
+    min-width: 0;
+  }
+
+  .drmaris-cm-entry-actions {
+    display: flex !important;
+    width: 100% !important;
+    max-width: 100%;
+    flex-flow: row wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+
+  .drmaris-cm-entry-actions > *,
+  .drmaris-cm-entry-actions > * > *,
+  .drmaris-cm-entry-actions button {
+    width: auto !important;
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto !important;
+    align-self: center;
+  }
+
+  .drmaris-cm-entry-actions > * {
+    display: flex !important;
+    flex-flow: row wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+
+  .drmaris-cm-entry-actions button {
+    white-space: nowrap;
+  }
+}
+
+.drmaris-cm-preview-panel[hidden] {
+  display: none !important;
+}
+
+.drmaris-cm-edit-side > * {
+  min-width: 0;
+}
+
+.drmaris-cm-panel-icon {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  margin-inline-end: 8px;
+  border-radius: 7px;
+  background: var(--drmaris-admin-primary-soft, #f0f0ff);
+  color: var(--drmaris-admin-primary-text, #271fe0);
+  vertical-align: middle;
+}
+
+.drmaris-cm-panel-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (max-width: 1199px) {
+  .drmaris-cm-panel-icon { display: none; }
 }

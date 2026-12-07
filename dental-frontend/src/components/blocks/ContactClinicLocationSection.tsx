@@ -13,11 +13,15 @@ gsap.registerPlugin(Flip, ScrollTrigger, useGSAP)
 
 export interface ContactHospitalLocation {
   id?: string | number
+  locationKey: string
   abbreviation: string
   name: string
   address: string
-  exterior_image_url: string
-  exterior_image_alt: string
+  latitude?: number
+  longitude?: number
+  mapsPlaceUrl?: string
+  exterior_image_url?: string
+  exterior_image_alt?: string
 }
 
 interface ClinicLocationData {
@@ -33,8 +37,12 @@ export interface ContactMapSettings {
   contactMethods?: Array<{ type: string; label: string; href: string; color?: string; order?: number }>
 }
 
+function normalizeHospitalKey(value?: string) {
+  return value?.trim().toLowerCase() || ''
+}
+
 function hospitalId(hospital: ContactHospitalLocation) {
-  return hospital.abbreviation.toLowerCase()
+  return normalizeHospitalKey(hospital.locationKey)
 }
 
 export function ContactClinicLocationSection({
@@ -55,21 +63,28 @@ export function ContactClinicLocationSection({
   const [activeId, setActiveId] = useState('hiu')
   const [outgoingHospital, setOutgoingHospital] = useState<ContactHospitalLocation | null>(null)
 
-  const hospitals = useMemo(() => [...(hospitalData || [])]
-    .map((hospital) => {
-      const location = websiteSettings?.hospitalLocations?.find((entry) => entry.locationKey === hospital.abbreviation)
-      return location ? { ...hospital, name: location.name, address: location.address } : hospital
-    })
-    .filter((hospital) => ['hiu', 'cih'].includes(hospitalId(hospital)) && hospital.name && hospital.address && hospital.exterior_image_url)
-    .sort((a, b) => {
-      const order = ['hiu', 'cih']
-      return order.indexOf(hospitalId(a)) - order.indexOf(hospitalId(b))
-    })
-    .slice(0, 2), [hospitalData, websiteSettings?.hospitalLocations])
+  const hospitals = useMemo(() => (websiteSettings?.hospitalLocations || [])
+    .filter((location) => location.locationKey?.trim() && location.name?.trim() && location.address?.trim())
+    .map((location) => {
+      const image = hospitalData.find((hospital) =>
+        normalizeHospitalKey(hospital.abbreviation) === normalizeHospitalKey(location.locationKey),
+      )
+      return {
+        locationKey: location.locationKey,
+        abbreviation: location.locationKey,
+        name: location.name,
+        address: location.address,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        mapsPlaceUrl: location.mapsPlaceUrl,
+        exterior_image_url: image?.exterior_image_url,
+        exterior_image_alt: image?.exterior_image_alt,
+      }
+    }), [hospitalData, websiteSettings?.hospitalLocations])
   const activeHospital = hospitals.find((hospital) => hospitalId(hospital) === activeId) || hospitals[0]
   const activeHospitalId = activeHospital ? hospitalId(activeHospital) : ''
   const activeHospitalMap = activeHospital
-    ? websiteSettings?.hospitalLocations?.find((location) => location.locationKey === activeHospital.abbreviation)
+    ? activeHospital
     : undefined
 
   useGSAP(() => {
@@ -170,14 +185,14 @@ export function ContactClinicLocationSection({
 
   if (!activeHospital || hospitals.length === 0) return null
 
-  // Prefer the verified coordinates for a precise map pin. Use the English
-  // hospital name/address only when coordinates are unavailable.
-  const hasMapCoordinates = Number.isFinite(activeHospitalMap?.latitude)
-    && Number.isFinite(activeHospitalMap?.longitude)
-  const activeMapQuery = hasMapCoordinates
-    ? `${activeHospitalMap?.latitude},${activeHospitalMap?.longitude}`
-    : `${activeHospitalMap?.name || activeHospital.name}, ${activeHospitalMap?.address || activeHospital.address}`
+  // Search by the canonical Website Settings name and address so Google's
+  // native place marker can show the facility name. Coordinates remain the
+  // map component's fallback when searchable CMS text is unavailable.
+  const activeMapQuery = [activeHospitalMap?.name, activeHospitalMap?.address]
+    .filter((value) => value?.trim())
+    .join(', ')
   const activeImage = (hospital: ContactHospitalLocation, kind: 'active' | 'outgoing') => (
+    hospital.exterior_image_url ?
     <Image
       key={`${kind}-${hospitalId(hospital)}`}
       data-location-active-image={kind === 'active' ? '' : undefined}
@@ -190,6 +205,7 @@ export function ContactClinicLocationSection({
       loading="lazy"
       priority={false}
     />
+    : null
   )
 
   return (
@@ -201,7 +217,7 @@ export function ContactClinicLocationSection({
           {data.description ? <p>{data.description}</p> : null}
         </header>
 
-        <div ref={tabsRef} className="contact-clinic-location__tabs" role="tablist" aria-label="Select a hospital location" data-location-tabs>
+        <div ref={tabsRef} className="contact-clinic-location__tabs" style={{ gridTemplateColumns: `repeat(${hospitals.length}, minmax(0, 1fr))` }} role="tablist" aria-label="Select a hospital location" data-location-tabs>
           <span ref={indicatorRef} className="contact-clinic-location__tab-indicator" aria-hidden="true" />
           {hospitals.map((hospital, index) => {
             const id = hospitalId(hospital)

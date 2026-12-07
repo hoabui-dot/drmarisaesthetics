@@ -3,6 +3,21 @@ import './website-settings.css'
 import englishTranslations from './i18n/en.json'
 import vietnameseTranslations from './i18n/vi.json'
 import type { StrapiApp } from '@strapi/admin/strapi-admin'
+import { createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import {
+  Building2,
+  CalendarDays,
+  ChevronDown,
+  ContactRound,
+  FileText,
+  Globe2,
+  MapPin,
+  PanelTop,
+  Share2,
+  Tags,
+  type LucideIcon,
+} from 'lucide-react'
 
 const SERVICE_NAVIGATION_ORDER_FIELD = 'service-navigation-order'
 const RESULT_CATEGORY_ID_FIELD = 'result-category-id'
@@ -19,23 +34,113 @@ const WEBSITE_SETTINGS_FULL_WIDTH_FIELDS = new Set([
   'social_links', 'global_cta', 'booking_form', 'blog_categories', 'service_categories',
 ])
 
+const WEBSITE_SETTINGS_SECTION_ICONS: Record<string, LucideIcon> = {
+  identity: Globe2,
+  contact: ContactRound,
+  locations: MapPin,
+  navigation: PanelTop,
+  footer: PanelTop,
+  social: Share2,
+  cta: Building2,
+  booking: CalendarDays,
+  categories: Tags,
+}
+
+const WEBSITE_SETTINGS_THEME_VARS = {
+  light: {
+    '--drmaris-admin-surface': '#ffffff',
+    '--drmaris-admin-surface-subtle': '#f6f6f9',
+    '--drmaris-admin-border': '#e5e5ee',
+    '--drmaris-admin-border-strong': '#c0c0cf',
+    '--drmaris-admin-text': '#32324d',
+    '--drmaris-admin-text-muted': '#666687',
+    '--drmaris-admin-primary-soft': '#f0f0ff',
+    '--drmaris-admin-primary': '#4945ff',
+    '--drmaris-admin-primary-text': '#271fe0',
+    '--drmaris-admin-shadow': 'rgba(50, 50, 77, 0.08)',
+  },
+  dark: {
+    '--drmaris-admin-surface': '#212134',
+    '--drmaris-admin-surface-subtle': '#2b2b40',
+    '--drmaris-admin-border': '#4a4a6a',
+    '--drmaris-admin-border-strong': '#666687',
+    '--drmaris-admin-text': '#f0f0ff',
+    '--drmaris-admin-text-muted': '#a5a5ba',
+    '--drmaris-admin-primary-soft': '#302f66',
+    '--drmaris-admin-primary': '#7b79ff',
+    '--drmaris-admin-primary-text': '#c0bfff',
+    '--drmaris-admin-shadow': 'rgba(0, 0, 0, 0.24)',
+  },
+} as const
+
+const getResolvedWebsiteSettingsTheme = (): 'light' | 'dark' => {
+  try {
+    const storedTheme = localStorage.getItem('STRAPI_THEME')
+    if (storedTheme === 'light' || storedTheme === 'dark') return storedTheme
+  } catch { /* Use system preference when storage is unavailable. */ }
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+const syncWebsiteSettingsTheme = () => {
+  const theme = getResolvedWebsiteSettingsTheme()
+  const root = document.documentElement
+  root.dataset.drmarisAdminTheme = theme
+  Object.entries(WEBSITE_SETTINGS_THEME_VARS[theme]).forEach(([name, value]) => root.style.setProperty(name, value))
+}
+
+const startWebsiteSettingsThemeSync = () => {
+  const appWindow = window as typeof window & { __drmarisWebsiteSettingsThemeSync?: boolean }
+  if (appWindow.__drmarisWebsiteSettingsThemeSync) return
+  appWindow.__drmarisWebsiteSettingsThemeSync = true
+  syncWebsiteSettingsTheme()
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', syncWebsiteSettingsTheme)
+  window.addEventListener('storage', syncWebsiteSettingsTheme)
+  let previousTheme = getResolvedWebsiteSettingsTheme()
+  window.setInterval(() => {
+    const nextTheme = getResolvedWebsiteSettingsTheme()
+    if (nextTheme === previousTheme) return
+    previousTheme = nextTheme
+    syncWebsiteSettingsTheme()
+  }, 600)
+}
+
+const websiteSettingsIconRoots = new Map<HTMLElement, Root>()
+
+const mountWebsiteSettingsIcon = (container: HTMLElement, Icon: LucideIcon) => {
+  if (websiteSettingsIconRoots.has(container)) return
+  const root = createRoot(container)
+  websiteSettingsIconRoots.set(container, root)
+  root.render(createElement(Icon, { 'aria-hidden': true, focusable: false, strokeWidth: 1.8 }))
+}
+
+const cleanupWebsiteSettingsIconRoots = () => {
+  websiteSettingsIconRoots.forEach((root, container) => {
+    if (document.body.contains(container)) return
+    root.unmount()
+    websiteSettingsIconRoots.delete(container)
+  })
+}
+
 type WebsiteSettingsSection = {
   key: string
   fields: string[]
+  icon: LucideIcon
   title: { en: string; vi: string }
   description: { en: string; vi: string }
   defaultOpen?: boolean
 }
 
 const WEBSITE_SETTINGS_SECTIONS: WebsiteSettingsSection[] = [
-  { key: 'identity', fields: ['site_name', 'logo', 'default_open_graph_image'], title: { en: 'Website identity & SEO', vi: 'Nhận diện website & SEO' }, description: { en: 'Brand identity and the default image used for social sharing.', vi: 'Nhận diện thương hiệu và hình ảnh mặc định khi chia sẻ website.' }, defaultOpen: true },
-  { key: 'contact', fields: ['phone_primary', 'opening_hours', 'contact_methods', 'hospital_locations'], title: { en: 'Contact & hospital locations', vi: 'Liên hệ & địa điểm bệnh viện' }, description: { en: 'Primary contact details, contact methods, and hospital map locations.', vi: 'Thông tin liên hệ chính, phương thức liên hệ và địa điểm bệnh viện.' } },
-  { key: 'navigation', fields: ['header_navigation'], title: { en: 'Header navigation', vi: 'Điều hướng Header' }, description: { en: 'Manage the header menu and its nested items.', vi: 'Quản lý menu Header và các mục menu con.' } },
-  { key: 'footer', fields: ['footer_description', 'footer_link_groups', 'footer_copyright_text', 'footer_tagline'], title: { en: 'Footer', vi: 'Footer' }, description: { en: 'Footer description, navigation groups, and supporting text.', vi: 'Mô tả, nhóm liên kết và nội dung hiển thị ở footer.' } },
-  { key: 'social', fields: ['social_links'], title: { en: 'Social links', vi: 'Liên kết mạng xã hội' }, description: { en: 'Social profiles displayed across the website.', vi: 'Các trang mạng xã hội được hiển thị trên website.' } },
-  { key: 'cta', fields: ['global_cta'], title: { en: 'Global call to action', vi: 'CTA toàn cục' }, description: { en: 'Shared call-to-action content used across pages.', vi: 'Nội dung kêu gọi hành động dùng chung trên các trang.' } },
-  { key: 'booking', fields: ['booking_form'], title: { en: 'Booking form', vi: 'Biểu mẫu đặt lịch' }, description: { en: 'Shared booking form configuration and content.', vi: 'Cấu hình và nội dung biểu mẫu đặt lịch dùng chung.' } },
-  { key: 'categories', fields: ['blog_categories', 'service_categories'], title: { en: 'Blog & service categories', vi: 'Danh mục bài viết & dịch vụ' }, description: { en: 'Manage the categories used by News and Services filters.', vi: 'Quản lý danh mục dùng cho bộ lọc Tin tức và Dịch vụ.' }, defaultOpen: true },
+  { key: 'identity', icon: WEBSITE_SETTINGS_SECTION_ICONS.identity, fields: ['site_name', 'logo', 'default_open_graph_image'], title: { en: 'Website identity & SEO', vi: 'Nhận diện website & SEO' }, description: { en: 'Brand name, logo, and the default image used for social sharing.', vi: 'Tên thương hiệu, logo và hình ảnh mặc định khi chia sẻ website.' }, defaultOpen: true },
+  { key: 'contact', icon: WEBSITE_SETTINGS_SECTION_ICONS.contact, fields: ['phone_primary', 'opening_hours'], title: { en: 'Clinic contact details', vi: 'Thông tin liên hệ phòng khám' }, description: { en: 'Primary consultation phone number and opening hours.', vi: 'Số điện thoại tư vấn chính và giờ hoạt động.' }, defaultOpen: true },
+  { key: 'locations', icon: WEBSITE_SETTINGS_SECTION_ICONS.locations, fields: ['hospital_locations'], title: { en: 'Hospital locations', vi: 'Địa điểm bệnh viện' }, description: { en: 'Hospital addresses, map coordinates, and directions used across the website.', vi: 'Địa chỉ, tọa độ bản đồ và đường dẫn chỉ đường được dùng trên website.' } },
+  { key: 'navigation', icon: WEBSITE_SETTINGS_SECTION_ICONS.navigation, fields: ['header_navigation'], title: { en: 'Header navigation', vi: 'Điều hướng Header' }, description: { en: 'Manage the header menu and the order of its nested items.', vi: 'Quản lý menu Header và thứ tự các mục menu con.' } },
+  { key: 'contact-methods', icon: WEBSITE_SETTINGS_SECTION_ICONS.contact, fields: ['contact_methods'], title: { en: 'Contact methods', vi: 'Phương thức liên hệ' }, description: { en: 'Phone, email, WhatsApp, and other contact actions shown across the website.', vi: 'Điện thoại, email, WhatsApp và các phương thức liên hệ hiển thị trên website.' } },
+  { key: 'social', icon: WEBSITE_SETTINGS_SECTION_ICONS.social, fields: ['social_links'], title: { en: 'Social links', vi: 'Liên kết mạng xã hội' }, description: { en: 'Social profiles and their public links used across the website.', vi: 'Các trang mạng xã hội và liên kết công khai được dùng trên website.' } },
+  { key: 'footer', icon: WEBSITE_SETTINGS_SECTION_ICONS.footer, fields: ['footer_description', 'footer_link_groups', 'footer_copyright_text', 'footer_tagline'], title: { en: 'Footer content', vi: 'Nội dung Footer' }, description: { en: 'Footer description, navigation groups, copyright, and tagline.', vi: 'Mô tả, nhóm liên kết, bản quyền và tagline của Footer.' } },
+  { key: 'cta', icon: WEBSITE_SETTINGS_SECTION_ICONS.cta, fields: ['global_cta'], title: { en: 'Global call to action', vi: 'CTA toàn cục' }, description: { en: 'Shared call-to-action content used across pages.', vi: 'Nội dung kêu gọi hành động dùng chung trên các trang.' } },
+  { key: 'booking', icon: WEBSITE_SETTINGS_SECTION_ICONS.booking, fields: ['booking_form'], title: { en: 'Booking form', vi: 'Biểu mẫu đặt lịch' }, description: { en: 'Shared booking form configuration and content.', vi: 'Cấu hình và nội dung biểu mẫu đặt lịch dùng chung.' } },
+  { key: 'categories', icon: WEBSITE_SETTINGS_SECTION_ICONS.categories, fields: ['blog_categories', 'service_categories'], title: { en: 'Blog & service categories', vi: 'Danh mục bài viết & dịch vụ' }, description: { en: 'Manage the categories used by News and Services filters.', vi: 'Quản lý danh mục dùng cho bộ lọc Tin tức và Dịch vụ.' } },
 ]
 
 type EditViewLayoutPayload = {
@@ -81,6 +186,27 @@ const organizeWebsiteSettingsLayout = (payload: EditViewLayoutPayload) => {
     ...(index === 0 ? buildRows(unassigned) : []),
   ]).filter((panel) => panel.length)
 
+  return { ...payload, layout: Array.isArray(editLayout) ? layout : { ...editLayout, layout } }
+}
+
+const optimizeContentManagerEditLayout = (payload: EditViewLayoutPayload) => {
+  if (!payload.layout || isWebsiteSettingsEditView(payload.model)) return payload
+  const editLayout = payload.layout
+  const panels = Array.isArray(editLayout) ? editLayout : editLayout.layout
+  if (!Array.isArray(panels)) return payload
+
+  const normalizeField = (field: unknown) => {
+    if (!field || typeof field !== 'object' || !('type' in field)) return field
+    const item = field as Record<string, unknown>
+    const type = item.type
+    const name = typeof item.name === 'string' ? item.name : ''
+    const fullWidth = type === 'component' || type === 'dynamiczone' || type === 'blocks'
+      || type === 'json' || type === 'richtext' || type === 'text'
+      || /content|sections|body|description|message|structured_data/i.test(name)
+    return { ...item, size: fullWidth ? 12 : 6 }
+  }
+
+  const layout = panels.map((panel) => panel.map((row) => row.map(normalizeField)))
   return { ...payload, layout: Array.isArray(editLayout) ? layout : { ...editLayout, layout } }
 }
 
@@ -262,7 +388,113 @@ const findWebsiteSettingsPanel = (fieldNames: string[]) => {
   return [...counts.keys()].sort((a, b) => (counts.get(b) || 0) - (counts.get(a) || 0))[0] || null
 }
 
+const markImageRatioRecommendationLabels = () => {
+  const ratioRecommendation = /recommended\s+ratio|t[ỉỷ]\s+lệ\s+khuyến\s+nghị/i
+  document.querySelectorAll<HTMLElement>('label, legend').forEach((element) => {
+    if (ratioRecommendation.test(element.textContent || '')) {
+      element.classList.add('drmaris-ratio-recommendation-label')
+    }
+  })
+}
+
+const enhanceContentManagerEditGrid = () => {
+  const tabPanel = document.querySelector<HTMLElement>('[role="tabpanel"]')
+  const sidePanel = document.querySelector<HTMLElement>('aside[aria-labelledby="additional-information"]')
+  if (!tabPanel || !sidePanel) return
+
+  let grid: HTMLElement | null = tabPanel.parentElement
+  let mainItem: HTMLElement | null = null
+  let sideItem: HTMLElement | null = null
+  while (grid && grid !== document.body) {
+    const children = Array.from(grid.children).filter((child): child is HTMLElement => child instanceof HTMLElement)
+    const nextMain = children.find((child) => child.contains(tabPanel))
+    const nextSide = children.find((child) => child.contains(sidePanel))
+    if (nextMain && nextSide && nextMain !== nextSide) {
+      mainItem = nextMain
+      sideItem = nextSide
+      break
+    }
+    grid = grid.parentElement
+  }
+  if (!grid || !mainItem || !sideItem) return
+
+  grid.classList.add('drmaris-cm-edit-grid')
+  mainItem.classList.add('drmaris-cm-edit-main')
+  sideItem.classList.add('drmaris-cm-edit-side')
+  const wideLayout = window.matchMedia('(min-width: 1200px)').matches
+  if (wideLayout) {
+    grid.style.setProperty('grid-template-columns', 'repeat(12, minmax(0, 1fr))', 'important')
+    mainItem.style.setProperty('grid-column', '1 / -1', 'important')
+    mainItem.style.setProperty('grid-row', '2')
+    sideItem.style.setProperty('grid-column', '1 / -1', 'important')
+    sideItem.style.setProperty('grid-row', '1')
+  } else {
+    grid.style.removeProperty('grid-template-columns')
+    mainItem.style.removeProperty('grid-column')
+    mainItem.style.removeProperty('grid-row')
+    sideItem.style.removeProperty('grid-column')
+    sideItem.style.removeProperty('grid-row')
+  }
+
+  document.querySelectorAll<HTMLElement>('aside[aria-labelledby="additional-information"] h2').forEach((heading) => {
+    const text = (heading.textContent || '').trim().toLowerCase()
+    const isPreviewPanel = text.includes('preview') || text.includes('xem trước')
+    const panel = heading.closest<HTMLElement>('aside[aria-labelledby="additional-information"]')
+    if (panel && isPreviewPanel) {
+      panel.classList.add('drmaris-cm-preview-panel')
+      panel.hidden = true
+      return
+    }
+
+    if (panel) panel.classList.add('drmaris-cm-entry-panel')
+    let icon = heading.querySelector<HTMLElement>('.drmaris-cm-panel-icon')
+    if (!icon) {
+      icon = document.createElement('span')
+      icon.className = 'drmaris-cm-panel-icon'
+      icon.setAttribute('aria-hidden', 'true')
+      heading.prepend(icon)
+    }
+    mountWebsiteSettingsIcon(icon, FileText)
+
+    let title = heading.querySelector<HTMLElement>('.drmaris-cm-panel-title')
+    if (!title) {
+      Array.from(heading.childNodes).forEach((node) => {
+        if (node !== icon && node.nodeType === Node.TEXT_NODE) node.remove()
+      })
+      title = document.createElement('span')
+      title.className = 'drmaris-cm-panel-title'
+      heading.append(title)
+    }
+    const language = document.documentElement.lang.toLowerCase().split('-')[0]
+    const localizedTitle = language === 'vi' ? 'Thao tác' : language === 'en' ? 'Actions' : null
+    if (localizedTitle && title.textContent !== localizedTitle) title.textContent = localizedTitle
+
+    if (panel && !isPreviewPanel) {
+      const buttons = Array.from(panel.querySelectorAll('button'))
+      let actionRoot = buttons[0]?.parentElement || null
+      while (actionRoot && actionRoot !== panel && !buttons.every((button) => actionRoot!.contains(button))) {
+        actionRoot = actionRoot.parentElement
+      }
+      if (actionRoot && actionRoot !== panel) actionRoot.classList.add('drmaris-cm-entry-actions')
+    }
+  })
+
+  let panelList: HTMLElement | null = sidePanel.parentElement
+  while (panelList && panelList !== sideItem) {
+    const panelCards = Array.from(panelList.children).filter((child) =>
+      child instanceof HTMLElement && child.matches('aside[aria-labelledby="additional-information"]'),
+    )
+    if (panelCards.length > 0) {
+      panelList.classList.add('drmaris-cm-panel-list')
+      break
+    }
+    panelList = panelList.parentElement
+  }
+}
+
 const enhanceWebsiteSettingsAccordions = () => {
+  markImageRatioRecommendationLabels()
+  enhanceContentManagerEditGrid()
   if (!isWebsiteSettingsEditView()) return
   const locale = websiteSettingsLocale()
   WEBSITE_SETTINGS_SECTIONS.forEach((section) => {
@@ -281,6 +513,12 @@ const enhanceWebsiteSettingsAccordions = () => {
       toggle = document.createElement('button')
       toggle.type = 'button'
       toggle.className = 'drmaris-settings-toggle'
+
+      const sectionIcon = document.createElement('span')
+      sectionIcon.className = 'drmaris-settings-section-icon'
+      sectionIcon.setAttribute('aria-hidden', 'true')
+      mountWebsiteSettingsIcon(sectionIcon, section.icon)
+
       const heading = document.createElement('span')
       heading.className = 'drmaris-settings-heading'
       heading.textContent = section.title[locale]
@@ -289,10 +527,13 @@ const enhanceWebsiteSettingsAccordions = () => {
       const copy = document.createElement('span')
       copy.className = 'drmaris-settings-copy'
       copy.append(heading, description)
-      const icon = document.createElement('span')
-      icon.className = 'drmaris-settings-icon'
-      icon.setAttribute('aria-hidden', 'true')
-      toggle.append(copy, icon)
+
+      const chevron = document.createElement('span')
+      chevron.className = 'drmaris-settings-chevron'
+      chevron.setAttribute('aria-hidden', 'true')
+      mountWebsiteSettingsIcon(chevron, ChevronDown)
+
+      toggle.append(sectionIcon, copy, chevron)
       panel.prepend(toggle)
     }
 
@@ -303,8 +544,9 @@ const enhanceWebsiteSettingsAccordions = () => {
       toggle!.setAttribute('aria-expanded', String(expanded))
       toggle!.setAttribute('aria-controls', `${id}-content`)
       toggle!.setAttribute('aria-label', `${expanded ? (locale === 'vi' ? 'Thu gọn' : 'Collapse') : (locale === 'vi' ? 'Mở rộng' : 'Expand')} ${section.title[locale]}`)
-      const icon = toggle!.querySelector('.drmaris-settings-icon')
-      if (icon) icon.textContent = expanded ? '−' : '+'
+      toggle!.title = locale === 'vi'
+        ? (expanded ? 'Thu gọn mục' : 'Mở rộng mục')
+        : (expanded ? 'Collapse section' : 'Expand section')
       contentNodes().forEach((node, index) => {
         if (index === 0) node.id = `${id}-content`
         node.hidden = !expanded
@@ -325,18 +567,23 @@ const startWebsiteSettingsAccordionObserver = () => {
   if (appWindow.__drmarisWebsiteSettingsAccordionObserver) return
   if (!document.body) { window.setTimeout(startWebsiteSettingsAccordionObserver, 50); return }
   appWindow.__drmarisWebsiteSettingsAccordionObserver = true
+  startWebsiteSettingsThemeSync()
   let scheduled = false
   const schedule = () => {
     if (scheduled) return
     scheduled = true
     window.requestAnimationFrame(() => {
       scheduled = false
-      try { enhanceWebsiteSettingsAccordions() }
+      try {
+        enhanceWebsiteSettingsAccordions()
+        cleanupWebsiteSettingsIconRoots()
+      }
       catch (error) { console.error('[DrMaris Admin] Website Settings accordion enhancement failed', error) }
     })
   }
   new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true })
   window.addEventListener('popstate', schedule)
+  window.addEventListener('resize', schedule)
   schedule()
   ;[100, 400, 1000, 2000].forEach((delay) => window.setTimeout(schedule, delay))
 }
@@ -694,12 +941,21 @@ export default {
     }))
 
     app.registerHook(EDIT_VIEW_LAYOUT_HOOK, (payload: EditViewLayoutPayload) => (
-      organizeWebsiteSettingsLayout(moveServiceCategoryBeforeBetterBlocks(payload))
+      organizeWebsiteSettingsLayout(
+        optimizeContentManagerEditLayout(moveServiceCategoryBeforeBetterBlocks(payload)),
+      )
     ))
   },
 
-  bootstrap() {
+  bootstrap(app: StrapiApp) {
     if (typeof window === 'undefined') return
+
+    // Keep the edit screen focused on document actions; the optional Preview
+    // side panel duplicates navigation available elsewhere in the admin.
+    const contentManagerApis = (app as any).getPlugin?.('content-manager')?.apis
+    contentManagerApis?.addEditViewSidePanel?.((panels: Array<((...args: any[]) => unknown) & { name?: string; type?: string }>) =>
+      panels.filter((panel) => panel.name !== 'PreviewSidePanel'),
+    )
 
     installClipboardFallback()
     startWebsiteCategoryIdInputHider()

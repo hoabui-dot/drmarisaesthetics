@@ -32,7 +32,22 @@ WORKDIR /opt/
 
 # Copy package files
 COPY package.json package-lock.json ./
-RUN npm ci --legacy-peer-deps
+RUN for attempt in 1 2 3; do \
+      if npm_config_fetch_retries=5 \
+        npm_config_fetch_retry_factor=2 \
+        npm_config_fetch_retry_mintimeout=20000 \
+        npm_config_fetch_retry_maxtimeout=120000 \
+        npm_config_fetch_timeout=600000 \
+        npm ci --legacy-peer-deps; then \
+        exit 0; \
+      fi; \
+      if [ "$attempt" -eq 3 ]; then \
+        echo "npm ci failed after ${attempt} attempts" >&2; \
+        exit 1; \
+      fi; \
+      echo "npm ci network/install attempt ${attempt} failed; retrying..." >&2; \
+      sleep "$((attempt * 5))"; \
+    done
 
 WORKDIR /opt/app
 # Copy source code
@@ -55,7 +70,11 @@ RUN apk add --no-cache \
     zlib-dev \
     libpng-dev \
     vips-dev \
+    postgresql17-client \
     su-exec
+
+# Database and full backups invoke pg_dump at runtime.
+RUN pg_dump --version
 
 ARG NODE_ENV=production
 ENV NODE_ENV=${NODE_ENV}

@@ -1,76 +1,51 @@
-import React, { useState } from 'react';
-import { Box, Button, Divider, Main, Typography } from '@strapi/design-system';
-import { Archive, Database, Download, Folder } from '@strapi/icons';
+import React, { useEffect, useState } from 'react';
+import { Box, Button, Main, Typography } from '@strapi/design-system';
 import { useIntl } from 'react-intl';
 import { useTheme } from 'styled-components';
 import '../styles.css';
 
 type BackupType = 'database' | 'full' | 'uploads';
-type DownloadState = { stage: 'preparing' | 'downloading'; progress: number | null };
+type DownloadState = { type: BackupType; stage: 'preparing' | 'started' };
+type IconName = 'database' | 'archive' | 'uploads' | 'download' | 'backup';
+
+const iconPaths: Record<IconName, React.ReactNode> = {
+  database: <><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
+  archive: <><path d="M4 4h16v5H4z" /><path d="M6 9v11h12V9M10 13h4" /><path d="M4 4l1-2h14l1 2" /></>,
+  uploads: <><path d="M3 7h7l2 2h9v10H3z" /><path d="M12 17V11m-3 3 3-3 3 3" /></>,
+  download: <><path d="M12 3v12m-4-4 4 4 4-4" /><path d="M4 17v4h16v-4" /></>,
+  backup: <><path d="M20 7v5h-5" /><path d="M4.9 9A8 8 0 0 1 19 6l1 1M4 17v-5h5" /><path d="M19.1 15A8 8 0 0 1 5 18l-1-1" /></>,
+};
+
+const Icon = ({ name, className = '' }: { name: IconName; className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    {iconPaths[name]}
+  </svg>
+);
 
 const getAdminToken = () => {
   const persistedToken = window.localStorage.getItem('jwtToken');
   if (persistedToken) {
-    try {
-      return JSON.parse(persistedToken) as string;
-    } catch {
-      return persistedToken;
-    }
+    try { return JSON.parse(persistedToken) as string; } catch { return persistedToken; }
   }
-
-  return document.cookie
-    .split('; ')
-    .find((cookie) => cookie.startsWith('jwtToken='))
-    ?.slice('jwtToken='.length) || '';
+  return document.cookie.split('; ').find((cookie) => cookie.startsWith('jwtToken='))?.slice('jwtToken='.length) || '';
 };
 
-const downloadBackup = async (type: BackupType, onProgress: (state: DownloadState) => void) => {
+const prepareBackup = async (type: BackupType) => {
   const token = getAdminToken();
-  const response = await fetch(`/backup-manager/download/${type}`, {
+  const response = await fetch(`/backup-manager/prepare/${type}`, {
+    method: 'POST',
     credentials: 'include',
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
   if (!response.ok) {
-    const status = response.status;
-    await response.json().catch(() => null);
-    if (status === 401) throw new Error('backup-manager.error.auth');
-    if (status === 403) throw new Error('backup-manager.error.permission');
-    if (status === 409) throw new Error('backup-manager.error.busy');
+    if (response.status === 401) throw new Error('backup-manager.error.auth');
+    if (response.status === 403) throw new Error('backup-manager.error.permission');
+    if (response.status === 409) throw new Error('backup-manager.error.busy');
     throw new Error('backup-manager.error.create');
   }
-
-  const total = Number(response.headers.get('content-length'));
-  const reader = response.body?.getReader();
-  const chunks: BlobPart[] = [];
-  let received = 0;
-  onProgress({ stage: 'downloading', progress: total > 0 ? 0 : null });
-
-  if (reader) {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        chunks.push(value);
-        received += value.byteLength;
-        onProgress({ stage: 'downloading', progress: total > 0 ? Math.min(100, Math.round((received / total) * 100)) : null });
-      }
-    }
-  } else {
-    chunks.push(await response.blob());
-  }
-
-  onProgress({ stage: 'downloading', progress: 100 });
-  const blob = new Blob(chunks, { type: response.headers.get('content-type') || 'application/gzip' });
-  const disposition = response.headers.get('content-disposition') || '';
-  const fileName = disposition.match(/filename="?([^";]+)"?/i)?.[1] || `strapi-${type}-backup.tar.gz`;
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  const payload = await response.json() as { ticket?: string };
+  if (!payload.ticket) throw new Error('backup-manager.error.create');
+  return payload.ticket;
 };
 
 export const App = () => {
@@ -81,96 +56,93 @@ export const App = () => {
     '--backup-manager-surface': theme.colors.neutral0,
     '--backup-manager-border': theme.colors.neutral200,
     '--backup-manager-muted': theme.colors.neutral600,
-    '--backup-manager-accent': theme.colors.primary600,
-    '--backup-manager-accent-soft': theme.colors.primary100,
+    '--backup-manager-accent': '#0f766e',
+    '--backup-manager-accent-soft': '#e6f4f1',
+    '--backup-manager-accent-strong': '#115e59',
   } as React.CSSProperties;
   const [loading, setLoading] = useState<BackupType | null>(null);
   const [downloadState, setDownloadState] = useState<DownloadState | null>(null);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (downloadState?.stage !== 'started') return undefined;
+    const timer = window.setTimeout(() => {
+      setDownloadState(null);
+      setLoading(null);
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [downloadState]);
+
   const handleDownload = async (type: BackupType) => {
     setError('');
     setLoading(type);
-    setDownloadState({ stage: 'preparing', progress: null });
+    setDownloadState({ type, stage: 'preparing' });
     try {
-      await downloadBackup(type, setDownloadState);
+      const ticket = await prepareBackup(type);
+      const link = document.createElement('a');
+      link.href = `/backup-manager/download-ticket/${encodeURIComponent(ticket)}`;
+      link.rel = 'noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setDownloadState({ type, stage: 'started' });
     } catch (reason) {
       console.error('[backup-manager] backup download failed', reason);
       setError(reason instanceof Error && reason.message.startsWith('backup-manager.error.') ? reason.message : 'backup-manager.error.create');
-    } finally {
       setLoading(null);
       setDownloadState(null);
     }
   };
 
+  const cards = [
+    { type: 'database' as const, icon: 'database' as const, title: 'backup-manager.card.database.title', description: 'backup-manager.card.database.description', action: 'backup-manager.card.database.action' },
+    { type: 'full' as const, icon: 'archive' as const, title: 'backup-manager.card.full.title', description: 'backup-manager.card.full.description', action: 'backup-manager.card.full.action' },
+    { type: 'uploads' as const, icon: 'uploads' as const, title: 'backup-manager.card.uploads.title', description: 'backup-manager.card.uploads.description', action: 'backup-manager.card.uploads.action' },
+  ];
+
   return (
     <Main className="backup-manager-page" style={themeStyle}>
-      <Box padding={8} className="backup-manager-hero">
-        <Typography variant="beta" tag="h1">
-          {formatMessage({ id: 'backup-manager.page.title', defaultMessage: 'Backup Management' })}
-        </Typography>
-        <Typography variant="epsilon" textColor="neutral600" marginTop={2}>
-          {formatMessage({ id: 'backup-manager.page.description', defaultMessage: 'Create and download a backup of the current Strapi CMS.' })}
-        </Typography>
+      <Box className="backup-manager-hero">
+        <Box className="backup-manager-hero__icon"><Icon name="backup" /></Box>
+        <Box className="backup-manager-hero__copy">
+          <Typography variant="beta" tag="h1">{formatMessage({ id: 'backup-manager.page.title', defaultMessage: 'Backup Management' })}</Typography>
+          <Typography variant="epsilon" textColor="neutral600">{formatMessage({ id: 'backup-manager.page.description', defaultMessage: 'Create and download a backup of the current Strapi CMS.' })}</Typography>
+        </Box>
       </Box>
+
       {error ? (
-        <Box marginTop={4} padding={4} background="danger100">
-          <Typography textColor="danger700">
-            {error.startsWith('backup-manager.')
-              ? formatMessage({ id: error, defaultMessage: 'Unable to create the backup.' })
-              : error}
-          </Typography>
+        <Box marginTop={4} padding={4} className="backup-manager-error" role="alert">
+          <Typography textColor="danger700">{formatMessage({ id: error, defaultMessage: 'Unable to create the backup. Please try again.' })}</Typography>
         </Box>
       ) : null}
-      {loading ? (
-        <Box marginTop={4} padding={6} background="neutral0" className="backup-manager-progress" role="status" aria-live="polite">
-          <Box className="backup-manager-progress__header">
-            <Typography variant="delta">
-              {formatMessage({ id: downloadState?.stage === 'preparing' ? 'backup-manager.progress.preparingTitle' : 'backup-manager.progress.title', defaultMessage: downloadState?.stage === 'preparing' ? 'Creating backup' : 'Downloading backup' })}
-            </Typography>
-            <Typography textColor="neutral600">
-              {downloadState?.stage === 'preparing'
-                ? formatMessage({ id: 'backup-manager.progress.preparing', defaultMessage: 'The server is creating the archive. This may take a few minutes…' })
-                : formatMessage({ id: 'backup-manager.progress.downloadingUnknown', defaultMessage: 'Downloading backup…' })}
-            </Typography>
-          </Box>
-          <Box marginTop={4} className="backup-manager-progress__bar">
-            <div
-              className={`backup-manager-progress__track${downloadState?.stage === 'preparing' || downloadState?.progress === null ? ' is-indeterminate' : ''}`}
-              role="progressbar"
-              aria-label={formatMessage({ id: 'backup-manager.progress.label', defaultMessage: 'Backup download progress' })}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={downloadState?.stage === 'downloading' && downloadState.progress !== null ? downloadState.progress : undefined}
-              aria-valuetext={downloadState?.stage === 'downloading' && downloadState.progress !== null ? `${downloadState.progress}%` : undefined}
-            >
-              <span style={{ width: downloadState?.stage === 'downloading' && downloadState.progress !== null ? `${downloadState.progress}%` : undefined }} />
-            </div>
-            {downloadState?.stage === 'downloading' && downloadState.progress !== null ? (
-              <Typography variant="delta" className="backup-manager-progress__percentage">{downloadState.progress}%</Typography>
-            ) : null}
+
+      {downloadState ? (
+        <Box marginTop={4} padding={4} className={`backup-manager-progress backup-manager-progress--${downloadState.stage}`} role="status" aria-live="polite">
+          <Box className="backup-manager-progress__icon"><Icon name={downloadState.stage === 'started' ? 'download' : 'archive'} /></Box>
+          <Box className="backup-manager-progress__content">
+            <Typography variant="delta">{formatMessage({ id: downloadState.stage === 'preparing' ? 'backup-manager.progress.preparingTitle' : 'backup-manager.progress.startedTitle' })}</Typography>
+            <Typography variant="pi" textColor="neutral600">{formatMessage({ id: downloadState.stage === 'preparing' ? 'backup-manager.progress.preparing' : 'backup-manager.progress.started' })}</Typography>
+            {downloadState.stage === 'preparing' ? <div className="backup-manager-progress__track" role="progressbar" aria-label={formatMessage({ id: 'backup-manager.progress.label' })}><span /></div> : null}
           </Box>
         </Box>
       ) : null}
-      <Box className="backup-manager-grid" marginTop={6}>
-        {([
-          { type: 'database' as const, Icon: Database, title: 'backup-manager.card.database.title', description: 'backup-manager.card.database.description', action: 'backup-manager.card.database.action' },
-          { type: 'full' as const, Icon: Archive, title: 'backup-manager.card.full.title', description: 'backup-manager.card.full.description', action: 'backup-manager.card.full.action' },
-          { type: 'uploads' as const, Icon: Folder, title: 'backup-manager.card.uploads.title', description: 'backup-manager.card.uploads.description', action: 'backup-manager.card.uploads.action' },
-        ] as const).map((card) => (
-          <Box key={card.type} padding={6} background="neutral0" className={`backup-manager-card backup-manager-card--${card.type}`}>
-            <Box className="backup-manager-card__icon" aria-hidden="true"><card.Icon /></Box>
-            <Typography variant="delta" tag="h2">{formatMessage({ id: card.title })}</Typography>
-            <Typography textColor="neutral600" marginTop={2}>{formatMessage({ id: card.description })}</Typography>
-            <Box marginTop={6} className="backup-manager-card__action">
-              <Button startIcon={<Download />} loading={loading === card.type} disabled={Boolean(loading)} onClick={() => handleDownload(card.type)}>
+
+      <Box className="backup-manager-grid">
+        {cards.map((card) => (
+          <Box key={card.type} padding={4} className={`backup-manager-card backup-manager-card--${card.type}`}>
+            <Box className="backup-manager-card__heading">
+              <Box className="backup-manager-card__icon"><Icon name={card.icon} /></Box>
+              <Typography variant="delta" tag="h2">{formatMessage({ id: card.title })}</Typography>
+            </Box>
+            <Typography variant="pi" textColor="neutral600" className="backup-manager-card__description">{formatMessage({ id: card.description })}</Typography>
+            <Box className="backup-manager-card__action">
+              <Button variant="secondary" size="M" startIcon={<Icon name="download" />} loading={loading === card.type && downloadState?.stage === 'preparing'} disabled={Boolean(loading)} onClick={() => void handleDownload(card.type)}>
                 {formatMessage({ id: card.action })}
               </Button>
             </Box>
           </Box>
         ))}
       </Box>
-      <Divider marginTop={6} />
     </Main>
   );
 };

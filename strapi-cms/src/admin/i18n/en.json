@@ -1,4 +1,5 @@
 {
+  "content-manager.containers.edit.panels.default.title": "Actions",
   "deep-plane": "Deep Plane",
   "Mr. Huy Our Team": "Mr. Huy Our Team",
   "Mr. Cuong Our Team": "Mr. Cuong Our Team",
@@ -1179,6 +1180,8 @@
   "backup-manager.progress.title": "Backup in progress",
   "backup-manager.progress.preparingTitle": "Creating backup",
   "backup-manager.progress.preparing": "The server is creating the archive. This may take a few minutes…",
+  "backup-manager.progress.startedTitle": "Download started",
+  "backup-manager.progress.started": "Your browser is handling the file download. Check its downloads panel for progress.",
   "backup-manager.progress.downloadingUnknown": "Downloading backup…",
   "backup-manager.progress.downloading": "Downloading… {progress}%",
   "backup-manager.progress.label": "Backup download progress",
