@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Button, Main, Typography } from '@strapi/design-system';
+import { Archive, Database, DatabaseBackup, Download, FolderUp, type LucideIcon } from 'lucide-react';
 import { useIntl } from 'react-intl';
 import { useTheme } from 'styled-components';
 import '../styles.css';
@@ -8,19 +9,18 @@ type BackupType = 'database' | 'full' | 'uploads';
 type DownloadState = { type: BackupType; stage: 'preparing' | 'started' };
 type IconName = 'database' | 'archive' | 'uploads' | 'download' | 'backup';
 
-const iconPaths: Record<IconName, React.ReactNode> = {
-  database: <><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
-  archive: <><path d="M4 4h16v5H4z" /><path d="M6 9v11h12V9M10 13h4" /><path d="M4 4l1-2h14l1 2" /></>,
-  uploads: <><path d="M3 7h7l2 2h9v10H3z" /><path d="M12 17V11m-3 3 3-3 3 3" /></>,
-  download: <><path d="M12 3v12m-4-4 4 4 4-4" /><path d="M4 17v4h16v-4" /></>,
-  backup: <><path d="M20 7v5h-5" /><path d="M4.9 9A8 8 0 0 1 19 6l1 1M4 17v-5h5" /><path d="M19.1 15A8 8 0 0 1 5 18l-1-1" /></>,
+const iconComponents: Record<IconName, LucideIcon> = {
+  database: Database,
+  archive: Archive,
+  uploads: FolderUp,
+  download: Download,
+  backup: DatabaseBackup,
 };
 
-const Icon = ({ name, className = '' }: { name: IconName; className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-    {iconPaths[name]}
-  </svg>
-);
+const Icon = ({ name, className, size = 24 }: { name: IconName; className?: string; size?: number }) => {
+  const IconComponent = iconComponents[name];
+  return <IconComponent className={className} size={size} strokeWidth={2} aria-hidden="true" focusable="false" />;
+};
 
 const getAdminToken = () => {
   const persistedToken = window.localStorage.getItem('jwtToken');
@@ -118,7 +118,7 @@ export const App = () => {
 
       {downloadState ? (
         <Box marginTop={4} padding={4} className={`backup-manager-progress backup-manager-progress--${downloadState.stage}`} role="status" aria-live="polite">
-          <Box className="backup-manager-progress__icon"><Icon name={downloadState.stage === 'started' ? 'download' : 'archive'} /></Box>
+          <Box className="backup-manager-progress__icon"><Icon name={downloadState.stage === 'started' ? 'download' : 'archive'} size={21} /></Box>
           <Box className="backup-manager-progress__content">
             <Typography variant="delta">{formatMessage({ id: downloadState.stage === 'preparing' ? 'backup-manager.progress.preparingTitle' : 'backup-manager.progress.startedTitle' })}</Typography>
             <Typography variant="pi" textColor="neutral600">{formatMessage({ id: downloadState.stage === 'preparing' ? 'backup-manager.progress.preparing' : 'backup-manager.progress.started' })}</Typography>
@@ -136,7 +136,7 @@ export const App = () => {
             </Box>
             <Typography variant="pi" textColor="neutral600" className="backup-manager-card__description">{formatMessage({ id: card.description })}</Typography>
             <Box className="backup-manager-card__action">
-              <Button variant="secondary" size="M" startIcon={<Icon name="download" />} loading={loading === card.type && downloadState?.stage === 'preparing'} disabled={Boolean(loading)} onClick={() => void handleDownload(card.type)}>
+              <Button variant="secondary" size="M" startIcon={<Icon name="download" size={16} />} loading={loading === card.type && downloadState?.stage === 'preparing'} disabled={Boolean(loading)} onClick={() => void handleDownload(card.type)}>
                 {formatMessage({ id: card.action })}
               </Button>
             </Box>

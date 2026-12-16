@@ -34,7 +34,6 @@ async function ensureContentManagerFieldPermissions(strapi: any) {
     'api::blog.blog': ['blog_category_id'],
     'api::service.service': ['service_category_id'],
   }
-  const permissionQuery = strapi.db.connection('admin_permissions')
   const actions = [
     'plugin::content-manager.explorer.create',
     'plugin::content-manager.explorer.read',
@@ -42,7 +41,7 @@ async function ensureContentManagerFieldPermissions(strapi: any) {
   ]
 
   for (const [subject, requiredFields] of Object.entries(requirements)) {
-    const permissions = await permissionQuery
+    const permissions = await strapi.db.connection('admin_permissions')
       .where({ subject })
       .whereIn('action', actions)
       .select(['id', 'action', 'properties'])
@@ -59,7 +58,9 @@ async function ensureContentManagerFieldPermissions(strapi: any) {
       const properties = normalisePermissionProperties(permission.properties)
       const nextProperties = { ...properties, fields: completeFields }
       if (JSON.stringify(properties) === JSON.stringify(nextProperties)) continue
-      await permissionQuery.where({ id: permission.id }).update({ properties: nextProperties })
+      await strapi.db.connection('admin_permissions')
+        .where({ id: permission.id })
+        .update({ properties: nextProperties })
       strapi.log.info(`[Bootstrap] Repaired Content Manager field permissions for ${subject} (${permission.action}).`)
     }
   }

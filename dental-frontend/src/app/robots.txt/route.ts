@@ -4,6 +4,20 @@ import { apiClient } from "@/src/lib/api/client";
 interface RobotsRule { user_agent?: string; allow?: string; disallow?: string; }
 interface RobotsSettings { indexingEnabled?: boolean; rules?: RobotsRule[]; additionalDirectives?: string; }
 function lines(value?: string): string[] { return (value || "").split(/\r?\n|,/).map((line) => line.trim()).filter(Boolean); }
+const DMCA_USER_AGENT = "DMCA.com Page Protection Crawling Service";
+
+function normalizeUserAgent(value?: string): string {
+  return (value || "*").replace(/[^a-zA-Z0-9_*.-]/g, " ").replace(/\s+/g, " ").trim() || "*";
+}
+
+function withDmcaAllowRule(rules: RobotsRule[]): RobotsRule[] {
+  const dmcaRule = rules.find((rule) => normalizeUserAgent(rule.user_agent).toLowerCase() === DMCA_USER_AGENT.toLowerCase());
+  if (dmcaRule) {
+    dmcaRule.allow = [...new Set([...lines(dmcaRule.allow), "/"])].join("\n");
+    return rules;
+  }
+  return [{ user_agent: DMCA_USER_AGENT, allow: "/" }, ...rules];
+}
 
 export async function GET() {
   let settings: RobotsSettings = {};
@@ -18,12 +32,12 @@ export async function GET() {
     ? process.env.NODE_ENV === "production"
     : !["false", "0", "no", "off"].includes(process.env.SITE_INDEXING_ENABLED.toLowerCase());
   if (!deploymentAllowsIndexing || settings.indexingEnabled === false) {
-    output.push("User-agent: *", "Disallow: /");
+    output.push("User-agent: *", "Disallow: /", "", `User-agent: ${DMCA_USER_AGENT}`, "Allow: /");
   } else {
-    const configured = settings.rules?.length ? settings.rules : [{ user_agent: "*", allow: "/", disallow: "/admin/\n/api/\n/_next/" }];
+    const configured = withDmcaAllowRule(settings.rules?.length ? settings.rules : [{ user_agent: "*", allow: "/", disallow: "/admin/\n/api/\n/_next/" }]);
     configured.forEach((rule) => {
-      const userAgent = (rule.user_agent || "*").replace(/[^a-zA-Z0-9_*.-]/g, "");
-      output.push(`User-agent: ${userAgent || "*"}`);
+      const userAgent = normalizeUserAgent(rule.user_agent);
+      output.push(`User-agent: ${userAgent}`);
       lines(rule.allow).filter((path) => path.startsWith("/") && !path.startsWith("//")).forEach((path) => output.push(`Allow: ${path}`));
       lines(rule.disallow).filter((path) => path.startsWith("/") && !path.startsWith("//")).forEach((path) => output.push(`Disallow: ${path}`));
       output.push("");

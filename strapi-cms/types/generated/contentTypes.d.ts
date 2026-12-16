@@ -709,7 +709,6 @@ export interface ApiDeepPlaneFaceliftSpecialistDeepPlaneFaceliftSpecialist
     > &
       Schema.Attribute.Private;
     publishedAt: Schema.Attribute.DateTime;
-    seo: Schema.Attribute.Component<'seo.page-seo', false>;
     sections: Schema.Attribute.DynamicZone<
       [
         'deep-plane.hero',
@@ -722,8 +721,9 @@ export interface ApiDeepPlaneFaceliftSpecialistDeepPlaneFaceliftSpecialist
         'deep-plane.consultation',
       ]
     >;
+    seo: Schema.Attribute.Component<'seo.page-seo', false>;
     seo_description: Schema.Attribute.Text;
-    seo_title: Schema.Attribute.String & Schema.Attribute.Required;
+    seo_title: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;

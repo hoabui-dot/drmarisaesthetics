@@ -149,17 +149,19 @@ export interface AboutHeroStat extends Struct.ComponentSchema {
 export interface AboutHospitalChapter extends Struct.ComponentSchema {
   collectionName: 'components_about_hospital_chapters';
   info: {
-    description: 'One editorial location entry with replaceable Strapi Media Library images.';
-    displayName: 'Hospital Chapter';
+    description: 'Hospital card data. Repeatable component order controls display order.';
+    displayName: 'Hospital information';
   };
   attributes: {
     abbreviation: Schema.Attribute.String & Schema.Attribute.Required;
     address: Schema.Attribute.Text & Schema.Attribute.Required;
     description: Schema.Attribute.Text & Schema.Attribute.Required;
+    exterior_image: Schema.Attribute.Media<'images'> &
+      Schema.Attribute.Required;
     exterior_image_alt: Schema.Attribute.String & Schema.Attribute.Required;
-    exterior_image: Schema.Attribute.Media<'images'> & Schema.Attribute.Required;
+    interior_image: Schema.Attribute.Media<'images'> &
+      Schema.Attribute.Required;
     interior_image_alt: Schema.Attribute.String & Schema.Attribute.Required;
-    interior_image: Schema.Attribute.Media<'images'> & Schema.Attribute.Required;
     maps_directions_url: Schema.Attribute.Text;
     name: Schema.Attribute.String & Schema.Attribute.Required;
     short_label: Schema.Attribute.String & Schema.Attribute.Required;
