@@ -173,17 +173,59 @@ const moveServiceCategoryBeforeBetterBlocks = (payload: EditViewLayoutPayload) =
   }
 }
 
-type AdminResponsePayload = {
-  error?: unknown
-  data?: {
-    error?: unknown
+const WEBSITE_SETTINGS_CM_PATH = `/content-manager/single-types/${WEBSITE_SETTINGS_UID}`
+const WEBSITE_CATEGORY_DEBUG_HEADER = 'x-website-category-debug-id'
+const WEBSITE_CATEGORY_DEBUG_FIELDS = ['blog_categories', 'service_categories'] as const
+
+const isWebsiteSettingsRequest = (url: string) => url.includes(WEBSITE_SETTINGS_CM_PATH)
+
+const summarizeWebsiteCategoryPayload = (payload: unknown) => {
+  if (payload && typeof payload === 'object' && '__website_category_debug_parse_error__' in payload) {
+    return { payloadState: 'unparseable' }
   }
+
+  let root: any = payload
+  for (let depth = 0; depth < 4 && root && typeof root === 'object'; depth += 1) {
+    if (WEBSITE_CATEGORY_DEBUG_FIELDS.some((field) => Object.prototype.hasOwnProperty.call(root, field))) break
+    if (root.attributes && typeof root.attributes === 'object') { root = root.attributes; continue }
+    if (root.data && typeof root.data === 'object') { root = root.data; continue }
+    break
+  }
+
+  return Object.fromEntries(WEBSITE_CATEGORY_DEBUG_FIELDS.map((field) => {
+    if (!root || typeof root !== 'object' || !Object.prototype.hasOwnProperty.call(root, field)) {
+      return [field, { state: 'omitted' }]
+    }
+    const categories = root[field]
+    if (categories === null) return [field, { state: 'null' }]
+    if (!Array.isArray(categories)) return [field, { state: 'not-array', type: typeof categories }]
+
+    return [field, {
+      state: 'array',
+      count: categories.length,
+      items: categories.map((category: any) => ({
+        componentId: category?.id ?? null,
+        categoryId: category?.category_id ?? null,
+        label: category?.label ?? null,
+        ...(field === 'blog_categories' ? { routeName: category?.route_name ?? null } : {}),
+        hasIcon: Boolean(category?.icon),
+        hasTemporaryKey: typeof category?.__temp_key__ === 'string',
+      })),
+    }]
+  }))
 }
 
-const isAdminMutation = (url: string, method: string) => {
-  const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase())
-  const isRelevantEndpoint = url.includes('/content-manager/') || url.includes('/api/homepage')
-  return isMutation && isRelevantEndpoint
+const parseRequestBody = async (input: RequestInfo | URL, init?: RequestInit): Promise<unknown> => {
+  try {
+    if (typeof init?.body === 'string') return JSON.parse(init.body)
+    if (input instanceof Request) {
+      const text = await input.clone().text()
+      return text ? JSON.parse(text) : null
+    }
+    return null
+  } catch {
+    return { __website_category_debug_parse_error__: true }
+  }
 }
 
 const hideWebsiteCategoryIdInputs = () => {
@@ -492,13 +534,13 @@ const startWebtoolsAdminNavigationHider = () => {
   schedule()
 }
 
-const readResponsePayload = async (response: Response): Promise<AdminResponsePayload | string | null> => {
+const readResponsePayload = async (response: Response): Promise<unknown> => {
   const cloned = response.clone()
   const contentType = cloned.headers.get('content-type') || ''
 
   try {
-    if (contentType.includes('application/json')) return await cloned.json() as AdminResponsePayload
-    return await cloned.text()
+    if (contentType.includes('application/json')) return await cloned.json()
+    return null
   } catch {
     return null
   }
@@ -830,53 +872,67 @@ export default {
     if (debugWindow.__smiluxAdminFetchDebug) return
     debugWindow.__smiluxAdminFetchDebug = true
 
+    // Category diagnostics are intentionally limited to the local Strapi
+    // runtime. Do not log CMS payloads in production Admin sessions.
+    if (window.location.port !== '22345') return
+
     const nativeFetch = window.fetch.bind(window)
 
     window.fetch = async (input, init) => {
       const request = input instanceof Request ? input : undefined
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
       const method = (init?.method || request?.method || 'GET').toUpperCase()
-      const requestBody = init?.body || request?.body || null
-      const shouldLog = isAdminMutation(url, method)
+      const isCategoryRequest = isWebsiteSettingsRequest(url)
+      if (!isCategoryRequest) return nativeFetch(input, init)
 
-      console.debug('[Smilux Admin] fetch start', {
+      const isMutation = ['POST', 'PUT', 'PATCH'].includes(method)
+      const correlationId = `wc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+      const endpoint = new URL(url, window.location.origin).pathname
+      const requestPayload = isMutation ? await parseRequestBody(input, init) : null
+      let fetchInit = init
+
+      if (isMutation) {
+        const headers = new Headers(input instanceof Request ? input.headers : undefined)
+        new Headers(init?.headers).forEach((value, key) => headers.set(key, value))
+        headers.set(WEBSITE_CATEGORY_DEBUG_HEADER, correlationId)
+        fetchInit = { ...init, headers }
+      }
+
+      console.info('[WebsiteCategoryDebug:Admin]', {
+        stage: 'request',
+        correlationId,
         method,
-        url,
-        requestBody,
-        currentUrl: window.location.href,
+        endpoint,
+        categories: isMutation ? summarizeWebsiteCategoryPayload(requestPayload) : 'not-applicable',
       })
 
       let response: Response
       try {
-        response = await nativeFetch(input, init)
+        response = await nativeFetch(input, fetchInit)
       } catch (error) {
-        console.error('[Smilux Admin] fetch failed before receiving a response', {
+        console.error('[WebsiteCategoryDebug:Admin]', {
+          stage: 'network-error',
+          correlationId,
           method,
-          url,
-          requestBody,
-          isHomepageOrContentManagerRequest: url.includes('/content-manager/') || url.includes('/api/homepage'),
-          error,
+          endpoint,
+          errorName: error instanceof Error ? error.name : 'UnknownError',
+          errorMessage: error instanceof Error ? error.message : String(error),
         })
         throw error
       }
 
-      if (shouldLog) {
-        const payload = await readResponsePayload(response)
-        const logData = {
-          method,
-          url,
-          status: response.status,
-          statusText: response.statusText,
-          requestBody,
-          responseBody: payload,
-        }
-
-        if (!response.ok || (payload && typeof payload === 'object' && ('error' in payload || payload.data?.error))) {
-          console.error('[Smilux Admin] Homepage save/publish response', logData)
-        } else {
-          console.info('[Smilux Admin] Homepage save/publish response', logData)
-        }
-      }
+      const responsePayload = await readResponsePayload(response)
+      const log = response.ok ? console.info : console.error
+      log('[WebsiteCategoryDebug:Admin]', {
+        stage: 'response',
+        correlationId,
+        method,
+        endpoint,
+        status: response.status,
+        statusText: response.statusText,
+        hasError: Boolean(responsePayload && typeof responsePayload === 'object' && 'error' in responsePayload),
+        categories: summarizeWebsiteCategoryPayload(responsePayload),
+      })
 
       return response
     }

@@ -76,6 +76,7 @@ const MODEL_PATH_MAP: Record<string, string[]> = {
 /** Only these Strapi models can change the set or metadata of public sitemap URLs. */
 const SITEMAP_RELEVANT_MODELS = new Set([
   "homepage",
+  "website-setting",
   "about-page",
   "contact-page",
   "blog",

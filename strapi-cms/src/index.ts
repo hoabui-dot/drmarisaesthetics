@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import { errors } from '@strapi/utils'
+
+const { ValidationError } = errors
 
 function parseAdminPermissionProperties(value: unknown): unknown {
   if (typeof value !== 'string') return value
@@ -109,33 +112,97 @@ async function ensureServiceEditLayout(strapi: any) {
 
 const WEBSITE_SETTING_UID = 'api::website-setting.website-setting'
 const CATEGORY_FIELDS = ['blog_categories', 'service_categories'] as const
+const WEBSITE_CATEGORY_DEBUG_HEADER = 'x-website-category-debug-id'
 
-type WebsiteCategory = { id?: string | number; category_id?: string | null; [key: string]: unknown }
+type WebsiteCategory = {
+  id?: string | number
+  category_id?: string | null
+  label?: string | null
+  route_name?: string | null
+  [key: string]: unknown
+}
 type WebsiteCategoriesData = Partial<Record<(typeof CATEGORY_FIELDS)[number], WebsiteCategory[]>>
 
-function ensureWebsiteCategoryIds(data: WebsiteCategoriesData | undefined, existing?: WebsiteCategoriesData) {
+function summarizeWebsiteCategories(value: unknown) {
+  const data = value && typeof value === 'object' ? value as Record<string, unknown> : undefined
+
+  return Object.fromEntries(CATEGORY_FIELDS.map((field) => {
+    if (!data || !Object.prototype.hasOwnProperty.call(data, field)) return [field, { state: 'omitted' }]
+    const categories = data[field]
+    if (categories === null) return [field, { state: 'null' }]
+    if (!Array.isArray(categories)) return [field, { state: 'not-array', type: typeof categories }]
+
+    return [field, {
+      state: 'array',
+      count: categories.length,
+      items: categories.map((item: any) => ({
+        componentId: item?.id ?? null,
+        categoryId: item?.category_id ?? null,
+        label: item?.label ?? null,
+        ...(field === 'blog_categories' ? { routeName: item?.route_name ?? null } : {}),
+        hasIcon: Boolean(item?.icon),
+        hasTemporaryKey: typeof item?.__temp_key__ === 'string',
+      })),
+    }]
+  }))
+}
+
+function normalizeBlogCategoryRoute(value: string) {
+  return value.trim().toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+function ensureWebsiteCategories(data: WebsiteCategoriesData | undefined, existing?: WebsiteCategoriesData) {
   if (!data) return
 
   for (const field of CATEGORY_FIELDS) {
     const categories = data[field]
     if (!Array.isArray(categories)) continue
 
-    const existingIds = new Map(
-      (Array.isArray(existing?.[field]) ? existing[field] : [])
-        .filter((category) => category?.id != null && category.category_id)
-        .map((category) => [String(category.id), category.category_id as string]),
-    )
+    const previousCategories = Array.isArray(existing?.[field]) ? existing[field] : []
+    const previousByComponentId = new Map(previousCategories
+      .filter((category) => category?.id != null)
+      .map((category) => [String(category.id), category]))
+    const previousByCategoryId = new Map(previousCategories
+      .filter((category) => category?.category_id)
+      .map((category) => [String(category.category_id), category]))
     const usedIds = new Set<string>()
+    const usedRouteNames = new Set<string>()
 
-    data[field] = categories.map((category) => {
+    data[field] = categories.flatMap((category) => {
+      if (!category || typeof category !== 'object') return []
       const submittedId = typeof category.category_id === 'string' ? category.category_id.trim() : ''
-      const priorId = category.id != null ? existingIds.get(String(category.id)) : undefined
-      const id = submittedId || priorId || randomUUID()
+      const previous = (category.id != null ? previousByComponentId.get(String(category.id)) : undefined)
+        || (submittedId ? previousByCategoryId.get(submittedId) : undefined)
+      const label = typeof category.label === 'string' && category.label.trim()
+        ? category.label.trim()
+        : typeof previous?.label === 'string' ? previous.label.trim() : ''
+      const submittedRoute = typeof category.route_name === 'string' ? category.route_name.trim() : ''
+      const previousRoute = typeof previous?.route_name === 'string' ? previous.route_name.trim() : ''
+      const hasCategoryData = Boolean(
+        label || submittedRoute || previousRoute || submittedId || previous?.category_id || category.icon,
+      )
+
+      // Repeatable component editors can submit one blank placeholder row.
+      // Drop only truly empty rows; a partially completed category is invalid.
+      if (!hasCategoryData) return []
+      if (!label) throw new ValidationError(`${field === 'blog_categories' ? 'Blog' : 'Service'} category needs a label.`)
+
+      const id = submittedId || previous?.category_id || randomUUID()
       // IDs are internal stable keys. If a malformed payload repeats an ID,
       // repair only the duplicate item instead of linking two labels together.
       const uniqueId = usedIds.has(id) ? randomUUID() : id
       usedIds.add(uniqueId)
-      return { ...category, category_id: uniqueId }
+
+      if (field === 'blog_categories') {
+        const routeName = normalizeBlogCategoryRoute(submittedRoute || previousRoute || label)
+        if (!routeName) throw new ValidationError(`Blog category "${label}" needs a usable route name or label.`)
+        if (usedRouteNames.has(routeName)) throw new ValidationError(`Blog category route name "${routeName}" must be unique.`)
+        usedRouteNames.add(routeName)
+        return [{ ...category, label, category_id: uniqueId, route_name: routeName }]
+      }
+
+      return [{ ...category, label, category_id: uniqueId }]
     })
   }
 }
@@ -149,17 +216,80 @@ async function getWebsiteCategories(strapi: any, documentId: string, status: str
   })
 }
 
+async function triggerWebsiteSettingRevalidation(strapi: any, documentId: string, correlationId: string) {
+  const frontendUrl = process.env.NEXTJS_URL
+  const webhookSecret = process.env.STRAPI_WEBHOOK_SECRET
+  if (!frontendUrl || !webhookSecret) {
+    strapi.log.warn(`[WebsiteCategoryDebug:${correlationId}] Revalidation skipped: NEXTJS_URL or STRAPI_WEBHOOK_SECRET is missing.`)
+    return
+  }
+
+  try {
+    const response = await fetch(new URL('/api/revalidate', frontendUrl), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-strapi-secret': webhookSecret,
+      },
+      body: JSON.stringify({
+        event: 'entry.publish',
+        model: 'website-setting',
+        entry: { documentId },
+      }),
+      signal: AbortSignal.timeout(4000),
+    })
+    const result: any = await response.json().catch(() => null)
+
+    if (!response.ok || result?.revalidated !== true) {
+      strapi.log.warn(`[WebsiteCategoryDebug:${correlationId}] Frontend revalidation was not accepted (status ${response.status}).`)
+      return
+    }
+
+    if (process.env.NODE_ENV === 'development') {
+      strapi.log.info(`[WebsiteCategoryDebug:${correlationId}] Frontend revalidation completed for /news and /services.`)
+    }
+  } catch (error: any) {
+    // Publishing must still succeed when the frontend is temporarily unavailable.
+    strapi.log.warn(`[WebsiteCategoryDebug:${correlationId}] Frontend revalidation failed: ${error?.message || 'Unknown error'}`)
+  }
+}
+
 function registerWebsiteCategoryMiddleware(strapi: any) {
   strapi.documents.use(async (context: any, next: () => Promise<unknown>) => {
-    if (context.uid !== WEBSITE_SETTING_UID || !['create', 'update'].includes(context.action)) {
+    if (context.uid !== WEBSITE_SETTING_UID || !['create', 'update', 'publish'].includes(context.action)) {
       return next()
     }
 
     const params = context.params || {}
     const data = params.data as WebsiteCategoriesData | undefined
-    const existing = context.action === 'update'
-      ? await getWebsiteCategories(strapi, params.documentId, params.status)
-      : undefined
+    const isDevelopment = process.env.NODE_ENV === 'development'
+    const requestContext = strapi.requestContext?.get?.()
+    const correlationId = requestContext?.get?.(WEBSITE_CATEGORY_DEBUG_HEADER) || randomUUID()
+    const logDebug = (stage: string, details: Record<string, unknown>) => {
+      if (!isDevelopment) return
+      strapi.log.info(`[WebsiteCategoryDebug:${correlationId}] ${stage} ${JSON.stringify(details)}`)
+    }
+
+    logDebug('received', {
+      action: context.action,
+      documentId: params.documentId || null,
+      status: params.status || null,
+      categories: summarizeWebsiteCategories(data),
+    })
+
+    let existing: any
+    try {
+      existing = context.action === 'update'
+        ? await getWebsiteCategories(strapi, params.documentId, params.status)
+        : undefined
+      if (context.action === 'update') {
+        logDebug('existing-draft', { categories: summarizeWebsiteCategories(existing) })
+      }
+    } catch (error: any) {
+      logDebug('existing-read-failed', { name: error?.name || 'Error', message: error?.message || 'Unknown error' })
+      throw error
+    }
+
     const oldCategoryIds = Object.fromEntries(CATEGORY_FIELDS.map((field) => [
       field,
       (Array.isArray(existing?.[field]) ? existing[field] : [])
@@ -167,27 +297,75 @@ function registerWebsiteCategoryMiddleware(strapi: any) {
         .filter((id): id is string => typeof id === 'string' && Boolean(id)),
     ])) as Record<(typeof CATEGORY_FIELDS)[number], string[]>
 
-    ensureWebsiteCategoryIds(data, existing || undefined)
-    const result = await next()
+    // Normalize before Strapi converts component input into database pivot
+    // records. Do not repeat this work in content-type lifecycle hooks: Strapi
+    // 5 invokes those hooks after component conversion, where the array only
+    // contains { id, __pivot } records and filtering it would orphan components.
+    try {
+      if (context.action === 'create' || context.action === 'update') {
+        ensureWebsiteCategories(data, existing || undefined)
+        logDebug('normalized', { categories: summarizeWebsiteCategories(data) })
+      }
 
-    if (existing && data) {
-      for (const [field, assignmentField, uid] of [
-        ['blog_categories', 'blog_category_id', 'api::blog.blog'],
-        ['service_categories', 'service_category_id', 'api::service.service'],
-      ] as const) {
-        if (!Array.isArray(data[field])) continue
-        const retained = new Set(data[field].map((category) => category.category_id).filter(Boolean))
-        const removed = oldCategoryIds[field].filter((id) => !retained.has(id))
-        if (removed.length) {
-          await strapi.db.query(uid).updateMany({
-            where: { [assignmentField]: { $in: removed } },
-            data: { [assignmentField]: null },
+      const result: any = await next()
+      logDebug('document-service-result', {
+        documentId: result?.documentId || params.documentId || null,
+        categories: summarizeWebsiteCategories(result),
+      })
+
+      const documentId = result?.documentId || params.documentId
+      if (isDevelopment && documentId) {
+        try {
+          const draft = await getWebsiteCategories(strapi, documentId, 'draft')
+          const published = context.action === 'publish'
+            ? await getWebsiteCategories(strapi, documentId, 'published')
+            : undefined
+          logDebug('persisted-readback', {
+            documentId,
+            draft: summarizeWebsiteCategories(draft),
+            ...(context.action === 'publish' ? { published: summarizeWebsiteCategories(published) } : {}),
+          })
+        } catch (error: any) {
+          // Diagnostics must not change the result of a save or publish action.
+          logDebug('persisted-readback-failed', {
+            documentId,
+            name: error?.name || 'Error',
+            message: error?.message || 'Unknown error',
           })
         }
       }
-    }
 
-    return result
+      if ((context.action === 'create' || context.action === 'update') && existing && data) {
+        for (const [field, assignmentField, uid] of [
+          ['blog_categories', 'blog_category_id', 'api::blog.blog'],
+          ['service_categories', 'service_category_id', 'api::service.service'],
+        ] as const) {
+          if (!Array.isArray(data[field])) continue
+          const retained = new Set(data[field].map((category) => category.category_id).filter(Boolean))
+          const removed = oldCategoryIds[field].filter((id) => !retained.has(id))
+          if (removed.length) {
+            await strapi.db.query(uid).updateMany({
+              where: { [assignmentField]: { $in: removed } },
+              data: { [assignmentField]: null },
+            })
+          }
+        }
+      }
+
+      if (context.action === 'publish' && documentId) {
+        await triggerWebsiteSettingRevalidation(strapi, documentId, correlationId)
+      }
+
+      return result
+    } catch (error: any) {
+      logDebug('failed', {
+        action: context.action,
+        documentId: params.documentId || null,
+        name: error?.name || 'Error',
+        message: error?.message || 'Unknown error',
+      })
+      throw error
+    }
   })
 }
 

@@ -4,8 +4,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const mammoth = require('mammoth');
-const { docxToBetterBlocks } = require('../../lib/docx-better-blocks');
+
+const { readWord } = require('../../lib/word-document');
 const { transformHtml } = require('../../lib/docx-better-blocks');
 const { validateDocument } = require('@qkix/better-blocks-core');
 
@@ -126,14 +126,14 @@ const importImageFactory = async (imageCache, temporaryFiles, image, imageCount)
   return imported;
 };
 
-const transform = async (ctx) => {
+const convert = async (ctx, preview) => {
   const file = getUploadedFile(ctx);
   const sourcePath = filePathOf(file);
   const size = Number(file?.size || 0);
   const fileName = file?.originalFilename || file?.name || '';
 
   if (!file || !sourcePath) return ctx.badRequest('Choose a DOCX file to import.');
-  if (!fileName.toLowerCase().endsWith('.docx') || !ACCEPTED_DOCX_MIMES.has(file.mimetype || '')) {
+  if (!preview && (!fileName.toLowerCase().endsWith('.docx') || !ACCEPTED_DOCX_MIMES.has(file.mimetype || ''))) {
     return ctx.badRequest('The selected file must be a valid .docx document.');
   }
   if (!size || size > MAX_FILE_SIZE) return ctx.badRequest(`DOCX files must be smaller than ${MAX_FILE_SIZE / 1024 / 1024} MB.`);
@@ -146,17 +146,38 @@ const transform = async (ctx) => {
     if (buffer.length < 4 || buffer.subarray(0, 4).toString('hex') !== '504b0304') {
       return ctx.badRequest('The selected file is not a valid DOCX ZIP document.');
     }
-    const importedImages = {};
-    const imageCount = { value: 0 };
-    const convertImage = mammoth.images.imgElement((image) => importImageFactory(imageCache, temporaryFiles, image, imageCount).then((media) => {
-      const source = `docx-image:${imageCache.size}:${crypto.createHash('sha1').update(`${image.contentType}:${image.altText || ''}`).digest('hex')}`;
-      importedImages[source] = media;
-      return { src: source, alt: image.altText || '' };
-    }));
-    const result = await docxToBetterBlocks(buffer, { convertImage, images: importedImages });
+    const { TRANSFORM_LIMITS } = require('../../lib/docx-better-blocks');
+    const result = await readWord(buffer, TRANSFORM_LIMITS);
+    if (!fileName.toLowerCase().endsWith('.docx') || !ACCEPTED_DOCX_MIMES.has(file.mimetype || '')) {
+      result.warnings.push('Unexpected filename or MIME type. Word structure verified.');
+    }
+    // Older Service clients expect uploads during /transform. The new preview
+    // route leaves the Media Library untouched until the editor confirms.
+    if (!preview) {
+      const imageCount = { value: 0 };
+      const uploaded = new Map();
+      for (const asset of result.images) {
+        try {
+          const media = await importImageFactory(imageCache, temporaryFiles, {
+            contentType: asset.mime, read: async () => asset.data,
+          }, imageCount);
+          if (!media.url) throw new Error('Missing media URL');
+          uploaded.set('/docx-preview/' + asset.hash, media);
+        } catch {
+          result.warnings.push('Failed to upload ' + asset.name);
+        }
+      }
+      result.blocks = result.blocks.filter(block => {
+        if (block.type !== 'image') return true;
+        const media = uploaded.get(block.image.url);
+        if (!media) return false;
+        block.image = { ...media, alternativeText: block.image.alternativeText };
+        return true;
+      });
+    }
     const summary = { fileName, fileSize: size, blockCount: result.blocks.length, blockTypes: countBlocks(result.blocks), warnings: result.warnings };
     strapi.log.info(`[docx-importer] import success file=${fileName} blocks=${result.blocks.length} warnings=${result.warnings.length}`);
-    ctx.body = { data: { blocks: result.blocks, summary } };
+    ctx.body = { data: { blocks: result.blocks, summary, ...(preview ? { images: result.images } : {}) } };
   } catch (error) {
     strapi.log.error(`[docx-importer] import failed file=${fileName}: ${error instanceof Error ? error.message : 'unknown error'}`);
     ctx.badRequest('The DOCX file could not be imported. It may be corrupted or contain unsupported content.');
@@ -164,6 +185,9 @@ const transform = async (ctx) => {
     await Promise.all(temporaryFiles.map((directory) => fs.rm(directory, { recursive: true, force: true }).catch(() => undefined)));
   }
 };
+
+const transform = ctx => convert(ctx, false);
+const preview = ctx => convert(ctx, true);
 
 const transformPastedHtml = async (ctx) => {
   const html = typeof ctx.request.body?.html === 'string' ? ctx.request.body.html : '';
@@ -192,11 +216,12 @@ module.exports = {
       pluginName: 'docx-importer',
     });
   },
-  controllers: { importer: { transform, transformPastedHtml, uploadClipboardImage } },
+  controllers: { importer: { preview, transform, transformPastedHtml, uploadClipboardImage } },
   routes: {
     admin: {
       type: 'admin',
       routes: [
+        { method: 'POST', path: '/preview', handler: 'importer.preview', config: { policies: [{ name: 'admin::hasPermissions', config: { actions: ['plugin::docx-importer.transform'] } }] } },
         { method: 'POST', path: '/transform', handler: 'importer.transform', config: { policies: [{ name: 'admin::hasPermissions', config: { actions: ['plugin::docx-importer.transform'] } }] } },
         { method: 'POST', path: '/transform-clipboard', handler: 'importer.transformPastedHtml', config: { policies: [{ name: 'admin::hasPermissions', config: { actions: ['plugin::docx-importer.transform'] } }] } },
         { method: 'POST', path: '/upload-clipboard-image', handler: 'importer.uploadClipboardImage', config: { policies: [{ name: 'admin::hasPermissions', config: { actions: ['plugin::docx-importer.transform'] } }] } },

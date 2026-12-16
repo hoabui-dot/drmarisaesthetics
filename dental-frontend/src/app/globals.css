@@ -4627,7 +4627,8 @@
   max-width: 54rem;
 }
 .service-detail-blocks figure img {
-  display: block;
+  display: inline-block;
+  vertical-align: middle;
   width: auto;
   max-width: 100%;
   height: auto;

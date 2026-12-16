@@ -319,6 +319,44 @@ Before committing changes:
 - [ ] Cache invalidation works
 - [ ] No regressions in existing features
 
+### Known Issue: Website Settings Blog/Service Categories Disappear After Save
+
+When categories appear in the Content Manager publish request but disappear
+after save, trace both component data and its relation to Website Settings.
+Strapi can create a component row without linking it to the parent; a row in
+`components_website_setting_blog_categories` alone does not prove persistence.
+
+Required diagnostic sequence:
+
+1. Inspect `blog_categories` and `service_categories` in the
+   `actions/publish` request payload. A `200` response or success toast alone
+   does not prove the fields were stored. The
+   `/i18n/ai-localization-jobs/single-types/...` response is unrelated to the
+   Content Manager save.
+2. Check the Strapi Document Service input, normalized input, returned
+   document, and a fresh draft/published read. When available, correlate the
+   `[WebsiteCategoryDebug:<id>]` Admin and Strapi logs.
+3. Verify the parent link in `website_settings_cmps` using both `field` and
+   `component_type`, then confirm the public
+   `/api/website-setting?status=published` response. Orphan component rows
+   indicate a missing pivot relation, not a missing component schema/table.
+4. Normalize category data in the `strapi.documents.use` middleware before
+   component conversion. Do not filter or rewrite these arrays in a Strapi
+   content-type lifecycle hook after conversion; lifecycle input may contain
+   only `{ id, __pivot }` records and can orphan components.
+5. Test Blog and Service categories independently. A request with
+   `service_categories: []` provides no evidence that Service category saving
+   works.
+
+For a saved category that is present in Strapi but missing from `/news`, follow
+the frontend data path: published Website Settings → `getWebsiteSetting()` →
+`blogCategories` → `/news` → `BlogResultsPage`. The filter list is CMS-driven;
+`All Articles` is the only built-in option. Published API data may be cached by
+the `website-setting` tag, so verify on-demand revalidation too: `website-setting`
+must be accepted by the revalidation allowlist and invalidate `/news`. If a
+fresh server render contains the category but an already open page does not,
+check the Next.js router/client cache before changing the filter component.
+
 ---
 
 ## 🔄 RULE 6: STRAPI V5 COMPATIBILITY

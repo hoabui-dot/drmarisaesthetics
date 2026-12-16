@@ -1,0 +1,274 @@
+.docx-importer {
+  --docx-surface: var(--colors-neutral0, #fff);
+  --docx-surface-subtle: var(--colors-neutral100, #f6f6f9);
+  --docx-border: var(--colors-neutral200, #dcdce4);
+  --docx-ink: var(--colors-neutral800, #32324d);
+  --docx-muted: var(--colors-neutral600, #666687);
+  --docx-accent: var(--colors-primary600, #4945ff);
+  display: grid;
+  gap: 1rem;
+  color: var(--docx-ink);
+  font-size: 1.4rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.docx-importer__dropzone {
+  position: relative;
+  display: flex;
+  min-height: 17rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  overflow: hidden;
+  padding: 1.75rem;
+  border: 1px dashed var(--docx-border);
+  border-radius: 0.8rem;
+  background: var(--docx-surface-subtle);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.docx-importer__dropzone:hover,
+.docx-importer__dropzone.is-dragging {
+  border-color: var(--docx-accent);
+  background: color-mix(in srgb, var(--docx-accent) 7%, var(--docx-surface));
+}
+
+.docx-importer__dropzone.is-dragging {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--docx-accent) 18%, transparent);
+}
+
+.docx-importer__dropzone:focus-within {
+  outline: 2px solid var(--docx-accent);
+  outline-offset: 2px;
+}
+
+.docx-importer__dropzone.is-busy {
+  cursor: progress;
+  opacity: 0.72;
+}
+
+.docx-importer__dropzone input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.docx-importer__dropzone input[type='file']:disabled {
+  cursor: progress;
+}
+
+.docx-importer__icon {
+  display: grid;
+  width: 3.6rem;
+  height: 3.6rem;
+  place-items: center;
+  margin-bottom: 0.2rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--docx-accent) 11%, var(--docx-surface));
+  color: var(--docx-accent);
+}
+
+.docx-importer__icon svg {
+  width: 2rem;
+  height: 2rem;
+}
+
+.docx-importer__drop-title {
+  max-width: 100%;
+  color: var(--docx-ink);
+  font-size: 1.55rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.docx-importer__drop-copy,
+.docx-importer__hint {
+  color: var(--docx-muted);
+}
+
+.docx-importer__choose {
+  display: inline-flex;
+  min-height: 2.9rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--docx-border);
+  border-radius: 0.45rem;
+  background: var(--docx-surface);
+  color: var(--docx-ink);
+  font-weight: 600;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    background-color 160ms ease;
+}
+
+.docx-importer__choose svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.docx-importer__dropzone:hover .docx-importer__choose {
+  border-color: var(--docx-accent);
+  color: var(--docx-accent);
+}
+
+.docx-importer__hint {
+  font-size: 1.15rem;
+}
+
+.docx-importer__file-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--docx-border);
+  border-radius: 0.5rem;
+  background: var(--docx-surface);
+}
+
+.docx-importer__file-row svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: 0 0 auto;
+  color: var(--docx-accent);
+}
+
+.docx-importer__file-row span:first-of-type {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docx-importer__file-row span:last-of-type {
+  flex: 0 0 auto;
+  color: var(--docx-muted);
+  font-size: 1.2rem;
+}
+
+.docx-importer__summary-title {
+  overflow-wrap: anywhere;
+}
+
+.docx-importer__preview {
+  max-height: 32vh;
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--docx-border);
+  border-radius: 0.5rem;
+  background: var(--docx-surface);
+}
+
+.docx-importer__preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: 10rem;
+  margin: 0.5rem auto;
+  object-fit: contain;
+}
+
+.docx-importer__preview-heading,
+.docx-importer__preview-paragraph {
+  margin: 0 0 0.5rem;
+  color: var(--docx-ink);
+}
+
+.docx-importer__preview-heading {
+  font-weight: 700;
+}
+
+.docx-importer__mode {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--docx-border);
+  border-radius: 0.5rem;
+}
+
+.docx-importer__mode label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--docx-ink);
+}
+
+.docx-importer__progress {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--docx-border);
+  border-radius: 0.55rem;
+  background: var(--docx-surface-subtle);
+}
+
+.docx-importer__progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--docx-ink);
+}
+
+.docx-importer__progress-head strong {
+  color: var(--docx-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.docx-importer__progress-track {
+  height: 0.55rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--docx-border);
+}
+
+.docx-importer__progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--docx-accent);
+  transition: width 240ms ease;
+}
+
+.docx-importer__error {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--colors-danger200, #f5c0b8);
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--colors-danger100, #fcecea) 55%, var(--docx-surface));
+  color: var(--colors-danger700, #b72b1a);
+}
+
+@media (max-width: 520px) {
+  .docx-importer__dropzone {
+    min-height: 14rem;
+    padding: 1.25rem 0.85rem;
+  }
+
+  .docx-importer__file-row {
+    gap: 0.5rem;
+    padding: 0.65rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .docx-importer__dropzone,
+  .docx-importer__choose,
+  .docx-importer__progress-track > span {
+    transition: none;
+  }
+}
