@@ -15,7 +15,7 @@ async function resolve(slug: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
-  const { blog, settings, category } = await resolve(slug)
+  const { blog, settings } = await resolve(slug)
   if (!blog) return { title: 'Article Not Found' }
   const imageValue = blog.coverImage?.data?.attributes || blog.coverImage?.data || blog.coverImage?.attributes || blog.coverImage
   const image = typeof imageValue?.url === 'string' ? imageValue.url : undefined

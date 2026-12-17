@@ -54,7 +54,7 @@ const CONTENT_MODELS = [
     uid: 'api::blog.blog', label: 'Blog', kind: 'collection', path: (item, categoryRoutes) => {
       if (!item.slug) return '';
       const categoryRoute = categoryRoutes?.get(item.blog_category_id);
-      return categoryRoute ? `/news/${categoryRoute}/${item.slug}` : `/news/${item.slug}`;
+      return categoryRoute ? `/${encodeURIComponent(categoryRoute)}/${encodeURIComponent(item.slug)}` : `/news/${encodeURIComponent(item.slug)}`;
     },
     fields: ['title', 'slug', 'blog_category_id', 'metaDescription', 'publishedAt', 'updatedAt'],
     populate: { seo: { populate: ['meta_image'] }, coverImage: true }, canonicalSupported: true,

@@ -1,0 +1,40 @@
+diff --git a/node_modules/@qkix/strapi-plugin-better-blocks/dist/admin/index.mjs b/node_modules/@qkix/strapi-plugin-better-blocks/dist/admin/index.mjs
+--- a/node_modules/@qkix/strapi-plugin-better-blocks/dist/admin/index.mjs
++++ b/node_modules/@qkix/strapi-plugin-better-blocks/dist/admin/index.mjs
+@@ -2619,7 +2619,7 @@
+       s.lastInsertedLinkPath ? Fe.equals(i, s.lastInsertedLinkPath) : !1
+     ), d = e.children.map((w) => "text" in w ? w.text : "").join(""), [u, p] = S.useState(d), [h, g] = S.useState(e.url), [y, m] = S.useState(
+       e.target === "_blank"
+-    ), v = S.useRef(null), C = s.lastInsertedLinkPath ? !Fe.equals(i, s.lastInsertedLinkPath) : !0, [E, M] = S.useState(!1), R = (w) => {
++    ), [nofollow, setNofollow] = S.useState((e.rel || "").split(/\s+/).includes("nofollow")), [sponsored, setSponsored] = S.useState((e.rel || "").split(/\s+/).includes("sponsored")), v = S.useRef(null), C = s.lastInsertedLinkPath ? !Fe.equals(i, s.lastInsertedLinkPath) : !0, [E, M] = S.useState(!1), R = (w) => {
+       M(!1), g(w.target.value);
+       try {
+         new URL(
+@@ -2640,7 +2640,7 @@
+         url: h,
+         text: u,
+         target: y ? "_blank" : void 0,
+-        rel: y ? "noopener noreferrer" : void 0
++        rel: [...new Set([...(e.rel || "").split(/\s+/).filter((token) => token && !["noopener", "noreferrer", "nofollow", "sponsored"].includes(token)), ...(y ? ["noopener", "noreferrer"] : []), ...(nofollow ? ["nofollow"] : []), ...(sponsored ? ["sponsored"] : [])])].join(" ") || void 0
+       }), c(!1), s.lastInsertedLinkPath = null, F.focus(s);
+     }, I = () => {
+       e.url === "" && Ps(s), c(!1), F.focus(s);
+@@ -2648,7 +2648,8 @@
+     S.useEffect(() => {
+       l && v.current?.focus();
+     }, [l]);
+-    const $ = !u || !h || e.url && e.url === h && d && d === u && y === (e.target === "_blank");
++    const existingRelTokens = (e.rel || "").split(/\s+/);
++    const $ = !u || !h || e.url && e.url === h && d && d === u && y === (e.target === "_blank") && nofollow === existingRelTokens.includes("nofollow") && sponsored === existingRelTokens.includes("sponsored");
+     return /* @__PURE__ */ f(Z.Root, { open: l, children: [
+       /* @__PURE__ */ a(Z.Trigger, { children: /* @__PURE__ */ a(
+         Tp,
+@@ -2715,6 +2716,8 @@
+             })
+           }
+         ) }),
++        /* @__PURE__ */ f(B, { width: "368px", children: a(Ut, { checked: nofollow, onCheckedChange: (w) => setNofollow(w), children: o({ id: "components.Blocks.popover.rel.nofollow", defaultMessage: "Add rel=\"nofollow\"" }) }) }),
++        /* @__PURE__ */ f(B, { width: "368px", children: a(Ut, { checked: sponsored, onCheckedChange: (w) => setSponsored(w), children: o({ id: "components.Blocks.popover.rel.sponsored", defaultMessage: "Add rel=\"sponsored\"" }) }) }),
+         /* @__PURE__ */ f(B, { justifyContent: "space-between", width: "100%", children: [
+           /* @__PURE__ */ a(
+             Ip,

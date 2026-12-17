@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
-import { BlogDetailView } from '@/src/components/news/BlogDetailView'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { getBlogDetail } from '@/src/lib/api/blog-detail'
 import { getWebsiteSetting } from '@/src/lib/api/queries'
 import { blogArticlePath } from '@/src/lib/news/routes'
@@ -28,7 +27,7 @@ export default async function CategoryBlogDetailPage({ params }: { params: Promi
   const { slug: categoryRoute, articleSlug } = await params
   const { blog, category, categories } = await resolve(categoryRoute, articleSlug)
   if (!blog || !category) notFound()
-  return <BlogDetailView blog={blog} categoryLabel={category.label} categories={categories} />
+  permanentRedirect(blogArticlePath(blog.slug, blog.blog_category_id, categories))
 }
 
 export const dynamic = 'force-dynamic'

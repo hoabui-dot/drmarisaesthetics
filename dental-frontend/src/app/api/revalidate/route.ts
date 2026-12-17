@@ -161,7 +161,7 @@ async function sitemapEntryPath(modelName: string, entry?: WebhookPayload['entry
     if (categoryId) {
       const settings = await getWebsiteSetting().catch(() => null)
       const routeName = settings?.blogCategories.find((category) => category.id === categoryId)?.routeName
-      if (routeName) return `/news/${routeName}/${encodeURIComponent(slug)}`
+      if (routeName) return `/${encodeURIComponent(routeName)}/${encodeURIComponent(slug)}`
     }
     return `/news/${encodeURIComponent(slug)}`
   }

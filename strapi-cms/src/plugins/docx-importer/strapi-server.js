@@ -13,6 +13,8 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_HTML_SIZE = 2 * 1024 * 1024;
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_IMAGE_COUNT = 50;
+const BLOGS_FOLDER_NAME = 'blogs';
+const FOLDER_MODEL_UID = 'plugin::upload.folder';
 const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const ACCEPTED_DOCX_MIMES = new Set([MIME_DOCX, 'application/octet-stream', '']);
 const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
@@ -31,6 +33,75 @@ const contentTypeExtension = (contentType) => {
   if (contentType === 'image/gif') return '.gif';
   if (contentType === 'image/webp') return '.webp';
   return '.bin';
+};
+
+const findFolder = (name, parent) => strapi.db.query(FOLDER_MODEL_UID).findOne({
+  where: { name, parent: parent ?? null },
+  select: ['id', 'name'],
+});
+
+const docxFolderBaseName = (fileName) => {
+  const leafName = String(fileName || '').replace(/\\/g, '/').split('/').pop() || '';
+  const baseName = leafName.replace(/\.docx$/i, '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/[\\/]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return (baseName || 'DOCX Import').slice(0, 180);
+};
+
+const compactUtcTimestamp = (date = new Date()) => {
+  const iso = date.toISOString();
+  return `${iso.slice(0, 10).replace(/-/g, '')}-${iso.slice(11, 19).replace(/:/g, '')}`;
+};
+
+const ensureDocxImageFolder = async (fileName, user) => {
+  const folderService = strapi.plugin('upload').service('folder');
+  let root = await findFolder(BLOGS_FOLDER_NAME, null);
+  if (!root) {
+    try {
+      root = await folderService.create({ name: BLOGS_FOLDER_NAME }, { user });
+    } catch (error) {
+      // Another import may have created the shared root concurrently.
+      root = await findFolder(BLOGS_FOLDER_NAME, null);
+      if (!root) throw error;
+    }
+  }
+
+  const baseName = docxFolderBaseName(fileName);
+  const timestamp = compactUtcTimestamp();
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const name = attempt === 0
+      ? baseName
+      : `${baseName}-${timestamp}${attempt > 1 ? `-${attempt}` : ''}`;
+    if (await folderService.exists({ name, parent: root.id })) continue;
+    try {
+      const folder = await folderService.create({ name, parent: root.id }, { user });
+      return folder;
+    } catch (error) {
+      // Recheck after a create failure so a duplicate-name race can retry with
+      // a timestamped name; propagate unrelated database/service errors.
+      if (await folderService.exists({ name, parent: root.id })) continue;
+      throw error;
+    }
+  }
+  throw new Error('Could not allocate a unique DOCX image folder name.');
+};
+
+const prepareImageFolder = async (ctx) => {
+  const fileName = typeof ctx.request.body?.fileName === 'string' ? ctx.request.body.fileName : '';
+  if (!fileName || !fileName.toLowerCase().endsWith('.docx')) {
+    return ctx.badRequest('A valid DOCX filename is required to prepare the image folder.');
+  }
+
+  try {
+    const folder = await ensureDocxImageFolder(fileName, ctx.state.user);
+    strapi.log.info(`[docx-importer] image folder prepared name=${folder.name} id=${folder.id}`);
+    ctx.body = { data: { folderId: folder.id, folderName: folder.name } };
+  } catch (error) {
+    strapi.log.error(`[docx-importer] image folder creation failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+    ctx.internalServerError('The DOCX image folder could not be prepared.');
+  }
 };
 
 const uploadClipboardImage = async (ctx) => {
@@ -78,7 +149,7 @@ const countBlocks = (blocks) => blocks.reduce((counts, block) => {
   return counts;
 }, {});
 
-const importImageFactory = async (imageCache, temporaryFiles, image, imageCount) => {
+const importImageFactory = async (imageCache, temporaryFiles, image, imageCount, folderId) => {
   if (!ALLOWED_IMAGE_TYPES.has(image.contentType)) {
     throw new Error(`Unsupported embedded image type: ${image.contentType || 'unknown'}`);
   }
@@ -106,6 +177,7 @@ const importImageFactory = async (imageCache, temporaryFiles, image, imageCount)
         name: `${hash}${extension}`,
         alternativeText: image.altText || null,
         caption: null,
+        folder: folderId,
       },
     },
     files: {
@@ -156,11 +228,14 @@ const convert = async (ctx, preview) => {
     if (!preview) {
       const imageCount = { value: 0 };
       const uploaded = new Map();
+      const imageFolder = result.images.length
+        ? await ensureDocxImageFolder(fileName, ctx.state.user)
+        : null;
       for (const asset of result.images) {
         try {
           const media = await importImageFactory(imageCache, temporaryFiles, {
             contentType: asset.mime, read: async () => asset.data,
-          }, imageCount);
+          }, imageCount, imageFolder?.id);
           if (!media.url) throw new Error('Missing media URL');
           uploaded.set('/docx-preview/' + asset.hash, media);
         } catch {
@@ -216,12 +291,13 @@ module.exports = {
       pluginName: 'docx-importer',
     });
   },
-  controllers: { importer: { preview, transform, transformPastedHtml, uploadClipboardImage } },
+  controllers: { importer: { preview, transform, transformPastedHtml, uploadClipboardImage, prepareImageFolder } },
   routes: {
     admin: {
       type: 'admin',
       routes: [
         { method: 'POST', path: '/preview', handler: 'importer.preview', config: { policies: [{ name: 'admin::hasPermissions', config: { actions: ['plugin::docx-importer.transform'] } }] } },
+        { method: 'POST', path: '/prepare-image-folder', handler: 'importer.prepareImageFolder', config: { policies: [{ name: 'admin::hasPermissions', config: { actions: ['plugin::docx-importer.transform'] } }] } },
         { method: 'POST', path: '/transform', handler: 'importer.transform', config: { policies: [{ name: 'admin::hasPermissions', config: { actions: ['plugin::docx-importer.transform'] } }] } },
         { method: 'POST', path: '/transform-clipboard', handler: 'importer.transformPastedHtml', config: { policies: [{ name: 'admin::hasPermissions', config: { actions: ['plugin::docx-importer.transform'] } }] } },
         { method: 'POST', path: '/upload-clipboard-image', handler: 'importer.uploadClipboardImage', config: { policies: [{ name: 'admin::hasPermissions', config: { actions: ['plugin::docx-importer.transform'] } }] } },

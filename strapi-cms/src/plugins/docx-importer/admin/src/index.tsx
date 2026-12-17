@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Modal, Typography } from '@strapi/design-system';
 import { File as FileIcon, Upload } from '@strapi/icons';
 import { useFetchClient, useForm } from '@strapi/strapi/admin';
@@ -6,13 +6,14 @@ import { unstable_useContentManagerContext as useContentManagerContext } from '@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 import { installWordTableClipboardBridge } from './clipboard';
-import './docx-importer.css';
+import docxImporterStyles from './docx-importer.css?inline';
 
 const BLOG = 'api::blog.blog';
 const SERVICE = 'api::service.service';
 type Media = { url: string; alternativeText?: string | null; width?: number; height?: number };
 type Block = { type: string; text?: string; level?: number; children?: Block[]; image?: Media };
 type Asset = { hash: string; name: string; mime: string; data: string };
+type PreparedImageFolder = { folderId: number; folderName: string };
 type Preview = {
   blocks: Block[];
   images?: Asset[];
@@ -47,12 +48,20 @@ function ImportDialog({
   const [error, setError] = useState('');
   const [failed, setFailed] = useState<string[]>([]);
   const uploaded = useRef(new Map<string, Media>());
+  const importFolder = useRef<PreparedImageFolder | null>(null);
   const cancelled = useRef(false);
   useEffect(() => {
     cancelled.current = false;
     return () => {
       cancelled.current = true;
     };
+  }, []);
+  useLayoutEffect(() => {
+    const style = document.createElement('style');
+    style.dataset.docxImporter = 'true';
+    style.textContent = docxImporterStyles;
+    document.head.appendChild(style);
+    return () => style.remove();
   }, []);
   const choose = (f?: File) => {
     if (!f) return;
@@ -61,6 +70,8 @@ function ImportDialog({
     setError('');
     setFailed([]);
     setProgress(undefined);
+    uploaded.current.clear();
+    importFolder.current = null;
   };
   const parse = async () => {
     if (!file) return;
@@ -91,6 +102,24 @@ function ImportDialog({
     const images = preview.images || [];
     const missing: string[] = [];
     let completed = images.filter((image) => uploaded.current.has(image.hash)).length;
+    if (images.length && !importFolder.current) {
+      setBusy(t('Preparing image folder', 'Đang chuẩn bị thư mục ảnh'));
+      setProgress({ value: 0, label: t('Preparing the blog image folder', 'Đang chuẩn bị thư mục ảnh blog') });
+      try {
+        const response = await client.post<{ data: PreparedImageFolder }>('/docx-importer/prepare-image-folder', {
+          fileName: file?.name || '',
+        });
+        if (!Number.isInteger(response.data.data?.folderId)) throw new Error('Missing prepared folder ID');
+        importFolder.current = response.data.data;
+      } catch {
+        setBusy('');
+        setProgress(undefined);
+        setError(t('Could not prepare the image folder. No images were uploaded.', 'Không thể tạo thư mục ảnh. Chưa có ảnh nào được tải lên.'));
+        return;
+      }
+      setBusy('');
+    }
+    const folderId = importFolder.current?.folderId;
     setProgress({
       value: images.length ? Math.round((completed / images.length) * 95) : 95,
       label: t('Preparing content', 'Đang chuẩn bị nội dung'),
@@ -108,7 +137,7 @@ function ImportDialog({
         const bytes = Uint8Array.from(atob(image.data), (c) => c.charCodeAt(0));
         data.append('files', new Blob([bytes], { type: image.mime }), image.name);
         const alt = preview.blocks.find((b) => imageKey(b) === image.hash)?.image?.alternativeText;
-        data.append('fileInfo', JSON.stringify({ name: image.name, alternativeText: alt || null }));
+        data.append('fileInfo', JSON.stringify({ name: image.name, alternativeText: alt || null, folder: folderId ?? null }));
         const response = await client.post<Media[]>('/upload', data);
         const { url, width, height } = response.data[0];
         if (!url) throw new Error();

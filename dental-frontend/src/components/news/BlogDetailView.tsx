@@ -37,7 +37,7 @@ export async function BlogDetailView({ blog, categoryLabel, categories = [] }: {
   const breadcrumbItems = [
     { label: 'Home', href: '/' },
     { label: 'News', href: '/news' },
-    ...(blogCategory?.routeName ? [{ label: blogCategory.label, href: `/news/${encodeURIComponent(blogCategory.routeName)}` }] : []),
+    ...(blogCategory?.routeName ? [{ label: blogCategory.label }] : []),
     { label: blog.title },
   ]
 
@@ -55,8 +55,8 @@ export async function BlogDetailView({ blog, categoryLabel, categories = [] }: {
       <div className="service-detail-body-layout">
         <ServiceDetailSidebar items={indexItems} />
         <article id={contentId(blog.slug)} className="service-detail-article">
-          <header className="service-detail-article__header"><p>{blog.metaDescription || 'A clear, clinically grounded guide from the Dr. Maris Aesthetics team.'}</p></header>
-          {blocks.length ? <ServiceContentRenderer content={blocks} sectionIds={indexItems.map((item) => item.id)} /> : <p className="service-detail-empty">This article content is being prepared.</p>}
+          {blog.metaDescription ? <header className="service-detail-article__header"><p>{blog.metaDescription}</p></header> : null}
+          {blocks.length ? <ServiceContentRenderer content={blocks} sectionIds={indexItems.map((item) => item.id)} /> : null}
           <ServiceFaqSection data={blog.faq} />
           <Link href="/news" className="blog-detail-back"><ArrowRight aria-hidden="true" />Back to Patient Planning Journal</Link>
         </article>

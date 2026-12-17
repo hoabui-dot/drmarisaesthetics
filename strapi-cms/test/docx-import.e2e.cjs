@@ -21,6 +21,8 @@ test(
     const page = await browser.newPage();
     page.setDefaultTimeout(30000);
     const media = new Set();
+    const mediaFolders = new Map();
+    const importFolders = new Map();
     let documentId;
     let auth;
     page.on('response', async (res) => {
@@ -29,7 +31,15 @@ test(
       if (url.origin !== origin || !res.ok()) return;
       if (url.pathname.startsWith(route) && req.headers().authorization) auth = req.headers().authorization;
       if (req.method() === 'POST' && url.pathname === '/upload') {
-        for (const file of await res.json()) media.add(file.id);
+        for (const file of await res.json()) {
+          media.add(file.id);
+          const folderId = typeof file.folder === 'object' ? file.folder?.id : file.folder;
+          if (folderId != null) mediaFolders.set(file.id, folderId);
+        }
+      }
+      if (req.method() === 'POST' && url.pathname === '/docx-importer/prepare-image-folder') {
+        const { data } = await res.json();
+        if (data?.folderId != null) importFolders.set(data.folderId, data.folderName);
       }
       if (req.method() === 'POST' && url.pathname === route) {
         const { data } = await res.json();
@@ -44,6 +54,13 @@ test(
         };
         if (documentId) await remove(route + '/' + documentId);
         for (const id of media) await remove('/upload/files/' + id);
+        if (importFolders.size) {
+          const response = await page.request.post(origin + '/upload/actions/bulk-delete', {
+            headers: { Authorization: auth },
+            data: { folderIds: [...importFolders.keys()], fileIds: [] },
+          });
+          assert.ok(response.ok(), 'Cleanup failed for DOCX import folders');
+        }
       } finally {
         await browser.close();
       }
@@ -65,6 +82,11 @@ test(
     await button('Apply').click();
     await editor.locator('img').nth(12).waitFor({ state: 'attached', timeout: 90000 });
     assert.equal(media.size, 13);
+    assert.equal(importFolders.size, 1);
+    const firstFolderId = [...importFolders.keys()][0];
+    const docxBaseName = path.basename(fixture, path.extname(fixture));
+    assert.ok(importFolders.get(firstFolderId).startsWith(docxBaseName));
+    assert.ok([...media].every((id) => mediaFolders.get(id) === firstFolderId), 'Every imported image must be in this DOCX folder');
     await page.fill('input[name=title]', slug);
     await page.fill('input[name=slug]', slug);
     await button('Save').click();
@@ -82,6 +104,9 @@ test(
     await button('Apply').click();
     await page.waitForFunction(() => document.querySelectorAll('[data-slate-editor] img').length === 26);
     assert.equal(media.size, 26);
+    assert.equal(importFolders.size, 2);
+    assert.notEqual([...importFolders.keys()][1], firstFolderId, 'Repeated DOCX imports must receive distinct folders');
+    assert.ok([...importFolders.values()][1].startsWith(`${docxBaseName}-`), 'A duplicate folder name must receive a timestamp suffix');
 
     await previewFixture();
     await page.locator('.docx-importer__mode input[type="radio"]').nth(1).check();

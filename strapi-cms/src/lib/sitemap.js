@@ -29,7 +29,7 @@ const STATIC_ROUTES = [
 
 const COLLECTION_ROUTES = [
   { uid: 'api::service.service', sitemapKey: 'service', label: 'Services', singularLabel: 'Service', group: 'Services', prefix: '/services', routePattern: '/services/:slug', slugField: 'slug', fields: ['title', 'slug', 'updatedAt', 'publishedAt', 'locale'], populate: { seo: true } },
-  { uid: 'api::blog.blog', sitemapKey: 'news', label: 'News', singularLabel: 'News article', group: 'News', prefix: '/news', routePattern: '/news/:categoryRoute/:slug', slugField: 'slug', fields: ['title', 'slug', 'blog_category_id', 'updatedAt', 'publishedAt', 'locale'], populate: { seo: true } },
+  { uid: 'api::blog.blog', sitemapKey: 'news', label: 'News', singularLabel: 'News article', group: 'News', prefix: '/news', routePattern: '/:categoryRoute/:slug', slugField: 'slug', fields: ['title', 'slug', 'blog_category_id', 'updatedAt', 'publishedAt', 'locale'], populate: { seo: true } },
 ];
 
 function enabledByConfig(config, key) {
@@ -304,7 +304,7 @@ async function getSitemapReport(strapi) {
         const categoryRoute = model.uid === 'api::blog.blog' ? blogCategoryRoutes.get(entry.blog_category_id) : null;
         await addCandidate({
           path: model.uid === 'api::blog.blog' && categoryRoute
-            ? `${model.prefix}/${encodeURIComponent(categoryRoute)}/${encodeURIComponent(entry.slug)}`
+            ? `/${encodeURIComponent(categoryRoute)}/${encodeURIComponent(entry.slug)}`
             : `${model.prefix}/${encodeURIComponent(entry.slug)}`,
           entry,
           label: entry.title || entry.slug,
@@ -326,7 +326,7 @@ async function getSitemapReport(strapi) {
           const categoryRoute = model.uid === 'api::blog.blog' ? blogCategoryRoutes.get(draft.blog_category_id) : null;
           excluded.push({
             path: model.uid === 'api::blog.blog' && categoryRoute
-              ? `${model.prefix}/${encodeURIComponent(categoryRoute)}/${encodeURIComponent(draft.slug)}`
+              ? `/${encodeURIComponent(categoryRoute)}/${encodeURIComponent(draft.slug)}`
               : `${model.prefix}/${encodeURIComponent(draft.slug)}`,
             label: draft.title || draft.slug,
             contentType: model.label,

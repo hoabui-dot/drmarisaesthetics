@@ -414,6 +414,8 @@
   "custom-field.website-category-id.description": "Choose a category managed in Website Settings.",
   "content-manager.content-types.api::website-setting.website-setting.blog_categories": "Blog Categories",
   "content-manager.content-types.api::website-setting.website-setting.service_categories": "Service Categories",
+  "components.Blocks.popover.rel.nofollow": "Add rel=\"nofollow\"",
+  "components.Blocks.popover.rel.sponsored": "Add rel=\"sponsored\"",
   "content-manager.components.website-setting.blog-category.category_id": "Category ID",
   "content-manager.components.website-setting.blog-category.label": "Blog category label",
   "content-manager.components.website-setting.blog-category.route_name": "Route Name",

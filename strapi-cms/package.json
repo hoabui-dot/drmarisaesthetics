@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "description": "Strapi CMS for Dental Landing Pages",
   "scripts": {
+    "postinstall": "patch-package",
     "develop": "strapi develop",
     "start": "strapi start",
     "build": "strapi build",
@@ -29,6 +30,7 @@
     "lucide-react": "^1.86.0",
     "mammoth": "^1.12.3",
     "marked": "^4.3.0",
+    "patch-package": "^8.0.1",
     "pg": "8.13.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

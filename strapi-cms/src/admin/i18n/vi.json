@@ -331,6 +331,8 @@
   "custom-field.website-category-id.description": "Chọn danh mục được quản lý trong Cài đặt Website.",
   "content-manager.content-types.api::website-setting.website-setting.blog_categories": "Danh mục Blog",
   "content-manager.content-types.api::website-setting.website-setting.service_categories": "Danh mục Dịch vụ",
+  "components.Blocks.popover.rel.nofollow": "Thêm rel=\"nofollow\"",
+  "components.Blocks.popover.rel.sponsored": "Thêm rel=\"sponsored\"",
   "content-manager.components.website-setting.blog-category.category_id": "Mã danh mục",
   "content-manager.components.website-setting.blog-category.label": "Tên danh mục bài viết",
   "content-manager.components.website-setting.blog-category.route_name": "Tên route",

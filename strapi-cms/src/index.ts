@@ -112,6 +112,9 @@ async function ensureServiceEditLayout(strapi: any) {
 
 const WEBSITE_SETTING_UID = 'api::website-setting.website-setting'
 const CATEGORY_FIELDS = ['blog_categories', 'service_categories'] as const
+// Root-level blog category routes use /{category}/{article}. These static
+// route families already own their second path segment in the frontend.
+const RESERVED_BLOG_CATEGORY_ROUTE_NAMES = new Set(['api', 'news', 'our-team', 'services'])
 const WEBSITE_CATEGORY_DEBUG_HEADER = 'x-website-category-debug-id'
 
 type WebsiteCategory = {
@@ -197,6 +200,9 @@ function ensureWebsiteCategories(data: WebsiteCategoriesData | undefined, existi
       if (field === 'blog_categories') {
         const routeName = normalizeBlogCategoryRoute(submittedRoute || previousRoute || label)
         if (!routeName) throw new ValidationError(`Blog category "${label}" needs a usable route name or label.`)
+        if (RESERVED_BLOG_CATEGORY_ROUTE_NAMES.has(routeName)) {
+          throw new ValidationError(`Blog category route name "${routeName}" is reserved by an existing website route.`)
+        }
         if (usedRouteNames.has(routeName)) throw new ValidationError(`Blog category route name "${routeName}" must be unique.`)
         usedRouteNames.add(routeName)
         return [{ ...category, label, category_id: uniqueId, route_name: routeName }]

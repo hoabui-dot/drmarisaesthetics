@@ -32,6 +32,9 @@ WORKDIR /opt/
 
 # Copy package files
 COPY package.json package-lock.json ./
+# patch-package runs during npm ci, so make the Better Blocks patch available
+# before dependencies are installed and the Strapi admin is built.
+COPY patches ./patches
 RUN for attempt in 1 2 3; do \
       if npm_config_fetch_retries=5 \
         npm_config_fetch_retry_factor=2 \
