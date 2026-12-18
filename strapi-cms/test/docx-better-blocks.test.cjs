@@ -23,6 +23,19 @@ test('converts Word semantic HTML into valid Better Blocks', () => {
   assert.deepEqual(validateDocument(result.blocks), { valid: true, issues: [] });
 });
 
+test('preserves explicit bold marks inside table cells while leaving surrounding text regular', () => {
+  const result = transformHtml('<table><tr><td>Regular <strong>bold</strong> regular</td></tr></table>');
+  const cell = getBlock(result.blocks, 'table').children[0].children[0];
+
+  assert.equal(cell.children[0].text, 'Regular ');
+  assert.equal(cell.children[0].bold, undefined);
+  assert.equal(cell.children[1].text, 'bold');
+  assert.equal(cell.children[1].bold, true);
+  assert.equal(cell.children[2].text, ' regular');
+  assert.equal(cell.children[2].bold, undefined);
+  assert.deepEqual(validateDocument(result.blocks), { valid: true, issues: [] });
+});
+
 test('removes executable markup and unsafe URLs before transformation', () => {
   const result = transformHtml(`
     <p onclick="alert(1)"><a href="javascript:alert(1)">unsafe</a> <a href="mailto:editor@example.com">safe</a></p>

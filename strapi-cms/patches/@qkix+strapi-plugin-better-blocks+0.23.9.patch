@@ -38,3 +38,29 @@ diff --git a/node_modules/@qkix/strapi-plugin-better-blocks/dist/admin/index.mjs
          /* @__PURE__ */ f(B, { justifyContent: "space-between", width: "100%", children: [
            /* @__PURE__ */ a(
              Ip,
+@@ -7897,7 +7900,7 @@
+ 
+   th {
+     background: ${({ theme: e }) => e.colors.neutral100};
+-    font-weight: ${({ theme: e }) => e.fontWeights.bold};
++    font-weight: ${({ theme: e }) => e.fontWeights.regular};
+     text-align: inherit;
+   }
+ 
+@@ -13992,6 +13995,8 @@
+   border-radius: ${({ theme: e }) => e.borderRadius};
+   box-shadow: ${({ theme: e }) => e.shadows.popupShadow};
+   padding: ${({ theme: e }) => e.spaces[1]};
++  max-width: calc(100vw - 16px);
++  flex-wrap: wrap;
+ 
+   &[data-visible='true'] {
+     opacity: 1;
+@@ -14061,6 +14066,7 @@
+             l
+           ) : null;
+         }),
++        /* @__PURE__ */ a(cv, { disabled: t }),
+         /* @__PURE__ */ a(Wl, { disabled: t, location: "toolbar" }),
+         /* @__PURE__ */ a(Hl, {}),
+         /* @__PURE__ */ a(Kl, { disabled: t })

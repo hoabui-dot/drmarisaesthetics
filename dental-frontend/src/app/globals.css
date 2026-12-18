@@ -4645,8 +4645,8 @@
 }
 .service-detail-blocks .bb-table { display: block; width: max-content; max-width: 100%; margin: 1.5rem 0 2rem; overflow-x: auto; border: 1px solid var(--smilux-border); border-collapse: collapse; border-spacing: 0; background: #fff; }
 .service-detail-blocks .bb-table th,
-.service-detail-blocks .bb-table td { padding: .65rem .8rem; border: 1px solid var(--smilux-border); color: var(--smilux-body); background: #fff; font-size: var(--smilux-badge-size); line-height: 1.45; text-align: left; vertical-align: middle; }
-.service-detail-blocks .bb-table th { color: var(--smilux-navy); background: #fff; font-weight: 700; }
+.service-detail-blocks .bb-table td { padding: .65rem .8rem; border: 1px solid var(--smilux-border); color: var(--smilux-body); background: #fff; font-family: inherit; font-size: inherit; line-height: 1.45; text-align: left; vertical-align: middle; }
+.service-detail-blocks .bb-table th { color: var(--smilux-navy); background: #fff; font-weight: inherit; }
 .service-detail-blocks .bb-table tbody tr { background: #fff; }
 .service-detail-blocks .bb-table tbody tr:nth-child(even) { background: #f6f7f9; }
 .service-detail-blocks .bb-table tbody tr:nth-child(even) > td { background: #f6f7f9; }
